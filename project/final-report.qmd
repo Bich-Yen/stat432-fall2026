@@ -34,9 +34,65 @@ Bich-Yen Pham (NetID: bpham9, GitHub: Bich-Yen)
 
 Katherine Yang (NetID: kyang53, GitHub: katherinesophieyang)
 
-## Question and background
+## Question and Background
 
-## Data preparation and exploration
+Motivation: Obesity is an important public health concern that is associated with other health issues. We chose this dataset because we want to investigate how eating habits and physical activity/condition relate to obesity levels and how we can use statistical methods to identify patterns in health data. More specifically, we want to see how we can group people based on similar behaviors and we want to see how different lifestyles are associated with different obesity levels/classifications.
+
+Data Source: Dataset for estimation of obesity levels based on eating habits and physical condition in individuals from Colombia, Peru and Mexico (Mendoza-Palechor, F., & Hoz-Manotas, A., 2019).
+
+There are 2111 observations and 17 attributes/variables, with them relating to eating habits and physical activity. The data was collected by a survey were people anonymously answered questions; this survey was accessible online for 30 days. Once all the data was collected and labeled, a new variable was created to classify obesity levels.
+
+- Eating habits: ​
+
+  - Frequent consumption of high caloric food (FAVC)​
+
+  - Frequency of consumption of vegetables (FCVC)​
+
+  - Number of main meals (NCP)​
+
+  - Consumption of food between meals (CAEC)​
+
+  - Consumption of water daily (CH20)​
+
+  - Consumption of alcohol (CALC)​
+
+- Physical condition:​
+
+  - Calories consumption monitoring (SCC)​
+
+  - Physical activity frequency (FAF)​
+
+  - Time using technology devices (TUE)​
+
+  - Transportation used (MTRANS)​
+
+- Others: Gender, Age, Height, and Weight​
+
+- Class: Insufficient Weight, Normal Weight, Overweight Level I, Overweight Level II, Obesity Type I, Obesity Type II and Obesity Type II​
+
+The obesity classes were created by calculating the mass body index
+
+$$Mass \, Body \, Index\, = \frac{Weight}{Height \cdot Height}$$
+
+and the results were categorized with obesity classifications from the World Health Organization (WHO) and the Mexican Normativity (Mendoza-Palechor & Hoz-Manotas, 2019)
+
+- Underweight: Less than 18.5
+
+- Normal: 18.5 to 24.9
+
+- Overweight: 25.0 to 29.9
+
+- Obesity I: 30.0 to 34.9
+
+- Obesity II: 35.0 to 39.9
+
+- Obesity III: Higher than 40
+
+The authors original data of 485 records were unbalanced, with most observations classified as having a normal weight. If the authors proceeded with their unbalanced data, then the models they would have created "would learn to identify correctly the category with most records compared with the categories with less data" (Mendoza-Palechor & Hoz-Manotas, 2019). The authors synthetically generated 77% of the data using the Weka tool and SMOTE filter.
+
+Prior Work: Palechor and Manotas used De-La-Hoz Correa et al.'s research on decision trees estimating obesity levels to develop their dataset​ (Hoz-Correa et al., 2019).
+
+## Data Preparation and Exploration
 
 ```{r}
 # Data preparation
@@ -130,6 +186,10 @@ boxplot(Weight ~ NObeyesdad, data = df,
         )
 ```
 
+There are many outliers for the age distribution box plot, but we decided to keep the observations. Since most of the outliers are older people, removing them would not be representative of the population. The distribution for the obesity levels are balanced because of the authors' prepossessing, so no further balancing was needed.
+
+There is no clear pattern for the age by obesity level and height by obesity level box plots, but there is a trend for the weight by obesity level box plot. As average weight increases, obesity levels increase.
+
 ## Unsupervised Learning
 
 ### Hierarchical Clustering
@@ -196,7 +256,7 @@ data.frame(
 
 ### Spectral Clustering
 
-For a dataset that consists of continuous and categorical predictors, Gower distance was used for spectral clustering. Gower distance measures how similar two observations are when there is a mixed dataset (Source: <https://crispinagar.github.io/blogs/gower-distance.html>).
+For a dataset that consists of continuous and categorical predictors, Gower's distance was used for spectral clustering. Gower's distance measures how similar two observations are when there is a mixed dataset (Agar, 2024).
 
 ```{r}
 library(SpectralClMixed)
@@ -363,7 +423,7 @@ ggparcoord(
 )
 ```
 
-When increasing `k`, it is difficult to tell if there are distinguished clusters because the lines overlap a lot in the parallel-coordinate plots. $k = 2$ has the highest average silhouette of about 0.077. An average silhouette score near 0 indicates that the observations are close to the boundaries of their cluster and another cluster or that clusters are overlapping, which can be observed from the parallel-coordinate plots (Source: <https://machinelearningmastery.com/k-means-cluster-evaluation-with-silhouette-analysis/>). From $k = 3$ to $k = 10$, the average silhouette values are either negative or close to 0. Negative average silhouette scores suggest that the observations are closer to another cluster than their assigned cluster, on average.
+When increasing `k`, it is difficult to tell if there are distinguished clusters because the lines overlap a lot in the parallel-coordinate plots. $k = 2$ has the highest average silhouette of about 0.077. An average silhouette score near 0 indicates that the observations are close to the boundaries of their cluster and another cluster or that clusters are overlapping, which can be observed from the parallel-coordinate plots (Carrascosa, 2025). From $k = 3$ to $k = 10$, the average silhouette values are either negative or close to 0. Negative average silhouette scores suggest that the observations are closer to another cluster than their assigned cluster, on average.
 
 As $k$ increases, the bt_wt_ss value (ratio of between-cluster sum of squares to within-cluster sum of squares) decreases. $k = 2$ has the highest bt_wt_ss value, which would indicate that the clusters are farther apart from one another compared to the observations within their assigned cluster. However, the very low average silhouette score means there is weak separation.
 
@@ -428,9 +488,9 @@ test_cv
 
 KNN was tested with Manhattan distance and Euclidean distance. The kernel type and $k$ were tuned wit leave-one-out cross-validation. KNN with Manhattan distance has a misclassification rate of 0.106, triangular as its best kernel, and $k = 7$ as its best number of clusters. KNN with Euclidean distance has a misclassification rate of about 0.156, biweight as its best kernel, and $k = 15$ as its best number of clusters. Based on the misclassification rate alone, it appears that the KNN with Manhattan distance is better due to its lower misclassification rate.
 
-KNN with Euclidean distance also has a larger number of clusters. "Larger neighborhoods average more noise, making the fitted function more stable. They also reach farther from the target, which can hide local features of the sine curve. Smaller neighborhoods retain those features but are more sensitive to the noise." (Source: <https://teazrq.github.io/stat432rpy/topics/nearest-neighbors/knn-and-local-averaging.html>).
+KNN with Euclidean distance also has a larger number of clusters. "Larger neighborhoods average more noise, making the fitted function more stable. They also reach farther from the target, which can hide local features of the sine curve. Smaller neighborhoods retain those features but are more sensitive to the noise." (Zhu, 2026).
 
-The best settings for `knn.fit_manhattan` were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4)`. This is a fairly low test error, which suggests that the candidate model can make good predictions.
+The best settings for `knn.fit_manhattan` were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4)`. This is a fairly low test error, which suggests that the candidate model can make good predictions. However, it would be difficult to generalize this model because a large majority of the data was synthetically generated.
 
 ### Random Forest
 
@@ -590,11 +650,11 @@ knitr::kable(importance_table, digits = 4)
 
 ## Analysis Skill
 
-### Goal and data
+### Goal and Data
 
 We classify the seven-level `NObeyesdad` outcome from the other 16 predictors in the [UCI obesity dataset](https://doi.org/10.24432/C5H31Z). The 2,111 records have no missing values; class counts range from 272 to 351. Nominal predictors are dummy-coded; ordered `CAEC` and `CALC` use ordered-factor contrasts. A linear kernel tests a straight boundary in the encoded predictors; polynomial and radial kernels allow nonlinear boundaries. UCI reports that 77% of records were synthetically generated, so strong performance may not generalize to independently collected populations.
 
-### Tuning and selection
+### Tuning and Selection
 
 With seed 43201, reserve a stratified 20% test set, used only once after model selection. Compare 15 settings with the same stratified five folds on the remaining data: linear, polynomial (degrees 2 and 3), and radial kernels. Tune cost `C`, which penalizes margin violations; for radial kernels also tune `gamma`, which controls boundary locality. Polynomial `gamma = 1/p` and `coef0 = 1`, where `p` is the encoded predictor count. Within each fold, center and scale encoded predictors using that fold's training data only. Select the setting with the lowest mean cross-validation misclassification rate and compare it with a majority-class baseline.
 
@@ -757,7 +817,7 @@ kable(report_grid, align = c("l", "r", "c"))
 
 **Selected setting:** `r grid$candidate[best_index]` (mean CV error `r sprintf("%.3f", grid$cv_error[best_index])`). The majority-class baseline has mean CV error `r sprintf("%.3f", baseline_cv_error)`.
 
-### Held-out evaluation
+### Held-Out Evaluation
 
 Refit the selected setting on the complete training set, then evaluate once on the reserved test set. The table reports one-vs-rest counts for each class; because this is a seven-class task, TN/FP/FN/TP are class-specific.
 
@@ -794,7 +854,7 @@ The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`**
 
 ## Conclusions
 
-### Findings, limitations, possible improvements
+### Findings, Limitations, Possible Improvements
 
 ### Team Member Contribution
 
@@ -807,3 +867,13 @@ Katherine Yang: question and background, data preparation and exploration, hiera
 An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help troubleshoot errors and format graphs.
 
 ## References
+
+Agar, C. (2024, August 29). *Gower's distance for mixed data types.* GitHub. https://crispinagar.github.io/blogs/gower-distance.html.
+
+Carrascosa, I. P. (2025, November 25). *K-Means Cluster Evaluation with Silhouette Analysis.* Machine Learning Mastery. https://machinelearningmastery.com/k-means-cluster-evaluation-with-silhouette-analysis/.
+
+Hoz-Correa, E., Mendoza-Palechor, F. E., Hoz-Manotas, A., Morales-Ortega, R. C., Adriana, S. H. (2019). Obesity Level Estimation Software based on Decision Trees. *Journal of Computer Science*, 15(1), 67.77. 10.3844/jcssp.2019.67.77​
+
+Mendoza-Palechor, F., & Hoz-Manotas, A. (2019). Dataset for estimation of obesity levels based on eating habits and physical condition in individuals from Colombia, Peru and Mexico. *Data in Brief*, 25, 104344. 10.1016/j.dib.2019.104344​
+
+Zhu, R. (2026). *K-Nearest Neighbors.* GitHub. https://teazrq.github.io/stat432rpy/topics/nearest-neighbors/knn-and-local-averaging.html.
