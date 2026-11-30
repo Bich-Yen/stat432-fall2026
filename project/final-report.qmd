@@ -264,7 +264,7 @@ library(GGally)
 set.seed(42301)
 
 # Find the best number of cluster (k)
-k_vals <- seq(from = 2, to = 10, by = 1)
+k_vals <- seq(from = 2, to = 20, by = 2)
 gower_dist <- daisy(X, metric = "gower")
 
 # Initialize
@@ -283,7 +283,7 @@ for (i in seq_along(k_vals)){
   k <- k_vals[i]
   
   # Perform spectral clustering on mixed dataset (categorical + numeric)
-  spectral.fits[[i]] <- mspec(X, k = k, starts = 10, its = 100)
+  spectral.fits[[i]] <- mspec(X, k = k, starts = 10, its = 300)
   
   cluster_sizes <- table(factor(spectral.fits[[i]]$cluster, levels = seq_len(k)))
   silhouette_value <- silhouette(spectral.fits[[i]]$cluster, gower_distance)
@@ -318,97 +318,6 @@ ggparcoord(
   title = "Parallel-Coordinate Plot for k = 2"
 )
 
-# Parallel-coordinate plot for k = 3
-spectral.fit_k3 <- spectral.fits[[which(k_vals == 3)]]
-parallel_data$Cluster <- factor(spectral.fit_k3$cluster)
-
-ggparcoord(
-  data = parallel_data,
-  columns = seq_along(cols), 
-  groupColumn = "Cluster", 
-  scale = "uniminmax", 
-  alphaLines = 0.15,
-  title = "Parallel-Coordinate Plot for k = 3"
-)
-
-# Parallel-coordinate plot for k = 4
-spectral.fit_k4 <- spectral.fits[[which(k_vals == 4)]]
-parallel_data$Cluster <- factor(spectral.fit_k4$cluster)
-
-ggparcoord(
-  data = parallel_data,
-  columns = seq_along(cols), 
-  groupColumn = "Cluster", 
-  scale = "uniminmax", 
-  alphaLines = 0.15,
-  title = "Parallel-Coordinate Plot for k = 4"
-)
-
-# Parallel-coordinate plot for k = 5
-spectral.fit_k5 <- spectral.fits[[which(k_vals == 5)]]
-parallel_data$Cluster <- factor(spectral.fit_k5$cluster)
-
-ggparcoord(
-  data = parallel_data,
-  columns = seq_along(cols), 
-  groupColumn = "Cluster", 
-  scale = "uniminmax", 
-  alphaLines = 0.15,
-  title = "Parallel-Coordinate Plot for k = 5"
-)
-
-# Parallel-coordinate plot for k = 6
-spectral.fit_k6 <- spectral.fits[[which(k_vals == 6)]]
-parallel_data$Cluster <- factor(spectral.fit_k6$cluster)
-
-ggparcoord(
-  data = parallel_data,
-  columns = seq_along(cols), 
-  groupColumn = "Cluster", 
-  scale = "uniminmax", 
-  alphaLines = 0.15,
-  title = "Parallel-Coordinate Plot for k = 6"
-)
-
-# Parallel-coordinate plot for k = 7
-spectral.fit_k7 <- spectral.fits[[which(k_vals == 7)]]
-parallel_data$Cluster <- factor(spectral.fit_k7$cluster)
-
-ggparcoord(
-  data = parallel_data,
-  columns = seq_along(cols), 
-  groupColumn = "Cluster", 
-  scale = "uniminmax", 
-  alphaLines = 0.15,
-  title = "Parallel-Coordinate Plot for k = 7"
-)
-
-# Parallel-coordinate plot for k = 8
-spectral.fit_k8 <- spectral.fits[[which(k_vals == 8)]]
-parallel_data$Cluster <- factor(spectral.fit_k8$cluster)
-
-ggparcoord(
-  data = parallel_data,
-  columns = seq_along(cols), 
-  groupColumn = "Cluster", 
-  scale = "uniminmax", 
-  alphaLines = 0.15,
-  title = "Parallel-Coordinate Plot for k = 8"
-)
-
-# Parallel-coordinate plot for k = 9
-spectral.fit_k9 <- spectral.fits[[which(k_vals == 9)]]
-parallel_data$Cluster <- factor(spectral.fit_k9$cluster)
-
-ggparcoord(
-  data = parallel_data,
-  columns = seq_along(cols), 
-  groupColumn = "Cluster", 
-  scale = "uniminmax", 
-  alphaLines = 0.15,
-  title = "Parallel-Coordinate Plot for k = 9"
-)
-
 # Parallel-coordinate plot for k = 10
 spectral.fit_k10 <- spectral.fits[[which(k_vals == 10)]]
 parallel_data$Cluster <- factor(spectral.fit_k10$cluster)
@@ -440,7 +349,7 @@ set.seed(43201)
 
 # Change NObeyesdad to an unordered factor b/c we only care about classifying exact labels
 df$NObeyesdad <- factor(
-  df$NObeyesdad, 
+  df$NObeyesdad,
   levels = levels(df$NObeyesdad), 
   ordered = FALSE
   )
@@ -511,7 +420,6 @@ train_index <- sample(
   1:nrow(df),
   size = 0.8 * nrow(df)
 )
-train_index
 
 train_data <- df[train_index, ]
 test_data <- df[-train_index, ]
@@ -646,6 +554,22 @@ importance_table <- importance_table[
 ]
 
 knitr::kable(importance_table, digits = 4)
+```
+
+### Classification Tree
+
+Source: <https://quantdev.ssri.psu.edu/tutorials/introduction-classification-regression-trees>
+
+```{r}
+##library(rpart)
+#set.seed(43201)
+
+# Prepare data
+#tree_df <- df
+#tree_df$NObeyesdad <- factor(tree_df$NObeyesdad, ordered = FALSE)
+
+# 80/20 split
+#tree_train <- tree_df[]
 ```
 
 ## Analysis Skill
@@ -864,7 +788,7 @@ Katherine Yang: question and background, data preparation and exploration, hiera
 
 ### AI Assistance
 
-An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help troubleshoot errors and format graphs.
+An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help troubleshoot errors and create and format tables and graphs.
 
 ## References
 
