@@ -17,6 +17,9 @@ format:
 execute:
   warning: false
   message: false
+
+project:
+  execute-dir: project
 ---
 
 Links:
@@ -36,9 +39,10 @@ Katherine Yang (NetID: kyang53, GitHub: katherinesophieyang)
 ## Data preparation and exploration
 
 ```{r}
-# Data prepration
+# Data preparation
 library(knitr)
 df <- read.csv("data/ObesityDataSet_raw_and_data_sinthetic.csv")
+
 
 # Transform categorical predictors into factors (including response)
 # We won't need the response here, but it'll be useful in supervised learning
@@ -429,6 +433,160 @@ KNN with Euclidean distance also has a larger number of clusters. "Larger neighb
 The best settings for `knn.fit_manhattan` were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4)`. This is a fairly low test error, which suggests that the candidate model can make good predictions.
 
 ### Random Forest
+
+```{r}
+library(randomForest)
+library(RLT)
+
+set.seed(432)
+
+# Prepare data
+
+df$NObeyesdad <- as.factor(df$NObeyesdad) 
+x <- df[, names(df) != "Nobeyesdad"] # Predictors
+y <- df$NObeyesdad # Response
+
+# 80% of observations to train model, 20% left out for testing
+train_index <- sample(
+  1:nrow(df),
+  size = 0.8 * nrow(df)
+)
+train_index
+
+train_data <- df[train_index, ]
+test_data <- df[-train_index, ]
+
+# Separate predictors and response
+train_x <- train_data[, names(df) != "NObeyesdad"]
+train_y <- train_data$NObeyesdad
+
+test_x <- test_data[, names(df) != "NObeyesdad"]
+test_y <- test_data$NObeyesdad
+
+# CV folds
+set.seed(432)
+
+folds <- integer(nrow(train_data))
+
+for (class_name in levels(train_y)) {
+  idx <- which(train_y == class_name)
+  
+  folds[idx] <- sample(
+    rep(1:5, length.out = length(idx))
+  )
+}
+mtry_values <- c(4, 8, 12, 16)
+nmin_values <- c(5, 10, 20, 30)
+
+results_cv <- data.frame(
+  mtry = numeric(),
+  nmin = numeric(),
+  cv_accuracy = numeric()
+)
+
+for (i in seq_along(mtry_values)) {
+  for (j in seq_along(nmin_values)) {
+    
+    fold_accuracies <- numeric(5)
+    
+    for (k in 1:5) {
+      
+      # Split training and validation
+      cv_train_x <- train_x[folds != k, , drop = FALSE]
+      cv_train_y <- train_y[folds != k]
+      
+      cv_valid_x <- train_x[folds == k, , drop = FALSE]
+      cv_valid_y <- train_y[folds == k]
+      
+      set.seed(432 + k)
+      
+      # Random forest
+      fit_cv <- RLT::RLT(
+        cv_train_x, cv_train_y,
+        model = "classification",
+        ntrees = 500,
+        mtry = mtry_values[i],
+        nmin = nmin_values[j],
+        resample.prob = 1,
+        replacement = TRUE,
+        use.cores = 1,
+        print.summary = 0
+      )
+      
+      # Predict the validation observations
+      pred_cv <- predict(fit_cv, cv_valid_x)$Prediction
+      
+      predicted_labels <- factor(
+        pred_cv,
+        levels = 0:6,
+        labels = levels(train_y)
+      )
+      
+      # Calculate validation accuracy
+      fold_accuracies[k] <- mean(predicted_labels == cv_valid_y)
+    }
+    
+    # Average accuracy across the five folds
+    results_cv <- rbind(
+      results_cv,
+      data.frame(
+        mtry = mtry_values[i],
+        nmin = nmin_values[j],
+        cv_accuracy = mean(fold_accuracies)
+      )
+    )
+  }
+}
+results_cv[order(-results_cv$cv_accuracy), ]
+# Best performance is mtry=16, nmin=5, accuracy=0.9668184
+# Refit
+set.seed(432)
+
+final_fit <- RLT::RLT(
+  train_x, train_y,
+  model = "classification",
+  ntrees = 500,
+  mtry = 16,
+  nmin = 5,
+  resample.prob = 1,
+  replacement = TRUE,
+  use.cores = 1,
+  print.summary = 0
+)
+
+final_pred <- predict(final_fit, test_x)$Prediction
+
+final_labels <- factor(
+  final_pred,
+  levels = 0:6,
+  labels = levels(train_y)
+)
+
+final_accuracy <- mean(final_labels == test_y)
+
+final_accuracy
+
+table(
+  Actual = test_y,
+  Predicted = final_labels
+)
+
+# Variable importance
+importance_values <- final_fit$VarImp
+
+str(importance_values)
+
+importance_table <- data.frame(
+  Variable = names(train_x),
+  VI = as.numeric(importance_values)
+)
+
+importance_table <- importance_table[
+  order(-importance_table$VI), 
+]
+
+knitr::kable(importance_table, digits = 4)
+```
 
 ## Analysis Skill
 
