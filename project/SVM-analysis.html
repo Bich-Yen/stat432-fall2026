@@ -2511,7 +2511,7 @@ p { margin: 0.1em 0; }
 </section>
 <section id="held-out-evaluation" class="level2">
 <h2 class="anchored" data-anchor-id="held-out-evaluation">Held-out evaluation</h2>
-<p>Refit the selected setting on the complete training set, then evaluate once on the reserved test set. The table reports one-vs-rest counts for each class; because this is a seven-class task, TN/FP/FN/TP are class-specific.</p>
+<p>Refit the selected setting on the complete training set, then evaluate once on the reserved test set. The confusion matrix shows the actual and predicted class for each held-out record.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show analysis code</summary>
@@ -2529,76 +2529,107 @@ p { margin: 0.1em 0; }
 <span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>test_majority_class <span class="ot">&lt;-</span> <span class="fu">names</span>(<span class="fu">which.max</span>(<span class="fu">table</span>(y[train_index])))</span>
 <span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>baseline_test_accuracy <span class="ot">&lt;-</span> <span class="fu">mean</span>(test_truth <span class="sc">==</span> test_majority_class)</span>
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>confusion <span class="ot">&lt;-</span> <span class="fu">table</span>(<span class="at">Actual =</span> test_truth, <span class="at">Predicted =</span> test_pred)</span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>tp <span class="ot">&lt;-</span> <span class="fu">diag</span>(confusion)</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>fn <span class="ot">&lt;-</span> <span class="fu">rowSums</span>(confusion) <span class="sc">-</span> tp</span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>fp <span class="ot">&lt;-</span> <span class="fu">colSums</span>(confusion) <span class="sc">-</span> tp</span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>tn <span class="ot">&lt;-</span> <span class="fu">sum</span>(confusion) <span class="sc">-</span> tp <span class="sc">-</span> fn <span class="sc">-</span> fp</span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>ovr <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">Class =</span> class_levels, <span class="at">TN =</span> tn, <span class="at">FP =</span> fp, <span class="at">FN =</span> fn, <span class="at">TP =</span> tp)</span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="fu">rownames</span>(ovr) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>test_accuracy <span class="ot">&lt;-</span> <span class="fu">mean</span>(test_pred <span class="sc">==</span> test_truth)</span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>macro_recall <span class="ot">&lt;-</span> <span class="fu">mean</span>(tp <span class="sc">/</span> (tp <span class="sc">+</span> fn))</span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(ovr, <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">align =</span> <span class="fu">c</span>(<span class="st">&quot;l&quot;</span>, <span class="st">&quot;r&quot;</span>, <span class="st">&quot;r&quot;</span>, <span class="st">&quot;r&quot;</span>, <span class="st">&quot;r&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>confusion_short <span class="ot">&lt;-</span> confusion</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="fu">rownames</span>(confusion_short) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;Insufficient&quot;</span>, <span class="st">&quot;Normal&quot;</span>, <span class="st">&quot;Overweight I&quot;</span>,</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>                               <span class="st">&quot;Overweight II&quot;</span>, <span class="st">&quot;Obesity I&quot;</span>, <span class="st">&quot;Obesity II&quot;</span>,</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>                               <span class="st">&quot;Obesity III&quot;</span>)</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="fu">colnames</span>(confusion_short) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;Insuf.&quot;</span>, <span class="st">&quot;Normal&quot;</span>, <span class="st">&quot;OW I&quot;</span>, <span class="st">&quot;OW II&quot;</span>,</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>                               <span class="st">&quot;Ob. I&quot;</span>, <span class="st">&quot;Ob. II&quot;</span>, <span class="st">&quot;Ob. III&quot;</span>)</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>tp <span class="ot">&lt;-</span> <span class="fu">diag</span>(confusion)</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>fn <span class="ot">&lt;-</span> <span class="fu">rowSums</span>(confusion) <span class="sc">-</span> tp</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>fp <span class="ot">&lt;-</span> <span class="fu">colSums</span>(confusion) <span class="sc">-</span> tp</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>tn <span class="ot">&lt;-</span> <span class="fu">sum</span>(confusion) <span class="sc">-</span> tp <span class="sc">-</span> fn <span class="sc">-</span> fp</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>ovr <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">Class =</span> class_levels, <span class="at">TN =</span> tn, <span class="at">FP =</span> fp, <span class="at">FN =</span> fn, <span class="at">TP =</span> tp)</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="fu">rownames</span>(ovr) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>test_accuracy <span class="ot">&lt;-</span> <span class="fu">mean</span>(test_pred <span class="sc">==</span> test_truth)</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>macro_recall <span class="ot">&lt;-</span> <span class="fu">mean</span>(tp <span class="sc">/</span> (tp <span class="sc">+</span> fn))</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(confusion_short, <span class="at">caption =</span> <span class="st">&quot;Held-out confusion matrix (rows: actual; columns: predicted)&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
+<caption>Held-out confusion matrix (rows: actual; columns: predicted)</caption>
 <thead>
 <tr class="header">
-<th style="text-align: left;">Class</th>
-<th style="text-align: right;">TN</th>
-<th style="text-align: right;">FP</th>
-<th style="text-align: right;">FN</th>
-<th style="text-align: right;">TP</th>
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Insuf.</th>
+<th style="text-align: right;">Normal</th>
+<th style="text-align: right;">OW I</th>
+<th style="text-align: right;">OW II</th>
+<th style="text-align: right;">Ob. I</th>
+<th style="text-align: right;">Ob. II</th>
+<th style="text-align: right;">Ob. III</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: left;">Insufficient_Weight</td>
-<td style="text-align: right;">364</td>
-<td style="text-align: right;">2</td>
-<td style="text-align: right;">1</td>
+<td style="text-align: left;">Insufficient</td>
 <td style="text-align: right;">53</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">Normal_Weight</td>
-<td style="text-align: right;">359</td>
-<td style="text-align: right;">4</td>
+<td style="text-align: left;">Normal</td>
 <td style="text-align: right;">2</td>
 <td style="text-align: right;">55</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">Overweight_Level_I</td>
-<td style="text-align: right;">360</td>
-<td style="text-align: right;">2</td>
-<td style="text-align: right;">5</td>
+<td style="text-align: left;">Overweight I</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">3</td>
 <td style="text-align: right;">53</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">Overweight_Level_II</td>
-<td style="text-align: right;">359</td>
-<td style="text-align: right;">3</td>
+<td style="text-align: left;">Overweight II</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 <td style="text-align: right;">2</td>
 <td style="text-align: right;">56</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">Obesity_Type_I</td>
-<td style="text-align: right;">350</td>
+<td style="text-align: left;">Obesity I</td>
 <td style="text-align: right;">0</td>
-<td style="text-align: right;">3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
 <td style="text-align: right;">67</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Obesity_Type_II</td>
-<td style="text-align: right;">359</td>
 <td style="text-align: right;">2</td>
 <td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Obesity II</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 <td style="text-align: right;">59</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">Obesity_Type_III</td>
-<td style="text-align: right;">356</td>
+<td style="text-align: left;">Obesity III</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">64</td>

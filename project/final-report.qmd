@@ -72,7 +72,7 @@ There are 2111 observations and 17 attributes/variables, with them relating to e
 
 The obesity classes were created by calculating the mass body index
 
-$$Mass \, Body \, Index\, = \frac{Weight}{Height \cdot Height}$$
+$$Body \, Mass \, Index\, = \frac{Weight}{Height \cdot Height}$$
 
 and the results were categorized with obesity classifications from the World Health Organization (WHO) and the Mexican Normativity (Mendoza-Palechor & Hoz-Manotas, 2019)
 
@@ -229,13 +229,13 @@ cluster10 <- cutree(h_cluster3, k = 10)
 cluster15 <- cutree(h_cluster3, k = 15)
 cluster20 <- cutree(h_cluster3, k = 20)
 
-table(cluster2)
-table(cluster3)
-table(cluster4)
-table(cluster5)
-table(cluster10)
-table(cluster15)
-table(cluster20)
+# table(cluster2)
+# table(cluster3)
+# table(cluster4)
+# table(cluster5)
+# table(cluster10)
+# table(cluster15)
+# table(cluster20)
 
 # Find lengths
 length3 <- silhouette(cluster3, gower_distance)
@@ -298,7 +298,7 @@ for (i in seq_along(k_vals)){
 comparison
 
 # Parallel-coordinate plot for k = 2
-cols <- 1:16
+cols <- 1:10
 parallel_data <- X[, cols, drop = FALSE] # copies columns from X
 
 # Convert factors to numeric codes for plotting only
@@ -316,7 +316,10 @@ ggparcoord(
   scale = "uniminmax", # rescales each predictor to same 0-1 plotting range
   alphaLines = 0.15, # makes lines transparent to reduce overplotting
   title = "Parallel-Coordinate Plot for k = 2"
-)
+) +
+  guides(color = guide_legend(
+    override.aes = list(linewidth = 2, alpha = 1)
+  ))
 
 # Parallel-coordinate plot for k = 10
 spectral.fit_k10 <- spectral.fits[[which(k_vals == 10)]]
@@ -329,7 +332,10 @@ ggparcoord(
   scale = "uniminmax", 
   alphaLines = 0.15,
   title = "Parallel-Coordinate Plot for k = 10"
-)
+) +
+  guides(color = guide_legend(
+    override.aes = list(linewidth = 2, alpha = 1)
+  ))
 ```
 
 When increasing `k`, it is difficult to tell if there are distinguished clusters because the lines overlap a lot in the parallel-coordinate plots. $k = 2$ has the highest average silhouette of about 0.077. An average silhouette score near 0 indicates that the observations are close to the boundaries of their cluster and another cluster or that clusters are overlapping, which can be observed from the parallel-coordinate plots (Carrascosa, 2025). From $k = 3$ to $k = 10$, the average silhouette values are either negative or close to 0. Negative average silhouette scores suggest that the observations are closer to another cluster than their assigned cluster, on average.
@@ -743,7 +749,7 @@ kable(report_grid, align = c("l", "r", "c"))
 
 ### Held-Out Evaluation
 
-Refit the selected setting on the complete training set, then evaluate once on the reserved test set. The table reports one-vs-rest counts for each class; because this is a seven-class task, TN/FP/FN/TP are class-specific.
+Refit the selected setting on the complete training set, then evaluate once on the reserved test set. The confusion matrix shows the actual and predicted class for each held-out record.
 
 ```{r}
 final_transform <- standardize_from(
@@ -760,6 +766,12 @@ test_truth <- factor(y[test_index], levels = class_levels)
 test_majority_class <- names(which.max(table(y[train_index])))
 baseline_test_accuracy <- mean(test_truth == test_majority_class)
 confusion <- table(Actual = test_truth, Predicted = test_pred)
+confusion_short <- confusion
+rownames(confusion_short) <- c("Insufficient", "Normal", "Overweight I",
+                               "Overweight II", "Obesity I", "Obesity II",
+                               "Obesity III")
+colnames(confusion_short) <- c("Insuf.", "Normal", "OW I", "OW II",
+                               "Ob. I", "Ob. II", "Ob. III")
 
 tp <- diag(confusion)
 fn <- rowSums(confusion) - tp
@@ -771,7 +783,7 @@ rownames(ovr) <- NULL
 test_accuracy <- mean(test_pred == test_truth)
 macro_recall <- mean(tp / (tp + fn))
 
-kable(ovr, row.names = FALSE, align = c("l", "r", "r", "r", "r"))
+kable(confusion_short, caption = "Held-out confusion matrix (rows: actual; columns: predicted)")
 ```
 
 The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The one-vs-rest counts show which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.

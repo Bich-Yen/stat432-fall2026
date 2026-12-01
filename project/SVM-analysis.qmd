@@ -203,7 +203,7 @@ The majority-class baseline has mean CV error `r sprintf("%.3f", baseline_cv_err
 
 ## Held-out evaluation
 
-Refit the selected setting on the complete training set, then evaluate once on the reserved test set. The table reports one-vs-rest counts for each class; because this is a seven-class task, TN/FP/FN/TP are class-specific.
+Refit the selected setting on the complete training set, then evaluate once on the reserved test set. The confusion matrix shows the actual and predicted class for each held-out record.
 
 ```{r}
 final_transform <- standardize_from(
@@ -220,6 +220,12 @@ test_truth <- factor(y[test_index], levels = class_levels)
 test_majority_class <- names(which.max(table(y[train_index])))
 baseline_test_accuracy <- mean(test_truth == test_majority_class)
 confusion <- table(Actual = test_truth, Predicted = test_pred)
+confusion_short <- confusion
+rownames(confusion_short) <- c("Insufficient", "Normal", "Overweight I",
+                               "Overweight II", "Obesity I", "Obesity II",
+                               "Obesity III")
+colnames(confusion_short) <- c("Insuf.", "Normal", "OW I", "OW II",
+                               "Ob. I", "Ob. II", "Ob. III")
 
 tp <- diag(confusion)
 fn <- rowSums(confusion) - tp
@@ -231,7 +237,7 @@ rownames(ovr) <- NULL
 test_accuracy <- mean(test_pred == test_truth)
 macro_recall <- mean(tp / (tp + fn))
 
-kable(ovr, row.names = FALSE, align = c("l", "r", "r", "r", "r"))
+kable(confusion_short, caption = "Held-out confusion matrix (rows: actual; columns: predicted)")
 ```
 
 The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The one-vs-rest counts show which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
