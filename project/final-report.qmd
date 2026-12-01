@@ -365,31 +365,34 @@ train_rows <- createDataPartition(y = df$NObeyesdad, p = 0.80, list = FALSE)
 train_data <- df[train_rows, ]
 test_data  <- df[-train_rows, ]
 
+# Create 5-folds for cross-validation
+knn_folds <- createFolds(train_data$NObeyesdad, k = 5, returnTrain = TRUE)
+
+# Set up
+knn_control <- trainControl(
+  method = "cv",
+  number = 5,
+  index = knn_folds
+)
+knn_grid <- expand.grid(
+  kmax = 1:20,
+  distance = c(1, 2), # 1 = Manhattan, 2 = Euclidean
+  kernel = c("rectangular", "triangular", "epanechnikov", 
+             "biweight", "triweight", "gaussian", "optimal")
+)
+
 # Tune parameter k (number of clusters)
-# train.kknn() does NOT use Gower's distance and uses leave-one-out CV
 # Manhattan distance
-knn.fit_manhattan <- train.kknn(
-  NObeyesdad ~ ., 
+knn_fit <- train(
+  NObeyesdad ~ .,
   data = train_data,
-  ks = seq(from = 1, to = 20, by = 1),
-  distance = 1, # Manhattan distance
-  kernel = c("rectangular", "triangular", "epanechnikov", 
-             "biweight", "triweight", "gaussian", "optimal"),
-  scale = TRUE)
+  method = "kknn",
+  trControl = knn_control,
+  tuneGrid = knn_grid,
+  preProcess = c("center", "scale")
+)
 
-summary(knn.fit_manhattan)
-
-# Euclidean distance
-knn.fit_euclidean <- train.kknn(
-  NObeyesdad ~ ., 
-  data = train_data,
-  ks = seq(from = 1, to = 20, by = 1),
-  distance = 2, # Euclidean distance
-  kernel = c("rectangular", "triangular", "epanechnikov", 
-             "biweight", "triweight", "gaussian", "optimal"),
-  scale = TRUE)
-
-summary(knn.fit_euclidean)
+summary(knn_fit)
 
 # Choose best model and evaluate it
 knn.fit_best <- knn.fit_manhattan
@@ -412,33 +415,28 @@ The best settings for `knn.fit_manhattan` were used on a testing dataset. Its mi
 ```{r}
 library(randomForest)
 library(RLT)
-
-set.seed(432)
+set.seed(43201)
 
 # Prepare data
-
 df$NObeyesdad <- as.factor(df$NObeyesdad) 
-x <- df[, names(df) != "Nobeyesdad"] # Predictors
+predictor_names <- setdiff(names(df), "NObeyesdad")
 y <- df$NObeyesdad # Response
 
-# 80% of observations to train model, 20% left out for testing
-train_index <- sample(
-  1:nrow(df),
-  size = 0.8 * nrow(df)
-)
+# Reuse the stratified train/test split from the KNN analysis
+train_index <- as.vector(train_rows)
 
 train_data <- df[train_index, ]
 test_data <- df[-train_index, ]
 
 # Separate predictors and response
-train_x <- train_data[, names(df) != "NObeyesdad"]
+train_x <- train_data[, predictor_names, drop = FALSE]
 train_y <- train_data$NObeyesdad
 
-test_x <- test_data[, names(df) != "NObeyesdad"]
+test_x <- test_data[, predictor_names, drop = FALSE]
 test_y <- test_data$NObeyesdad
 
 # CV folds
-set.seed(432)
+set.seed(43201)
 
 folds <- integer(nrow(train_data))
 
@@ -514,7 +512,7 @@ for (i in seq_along(mtry_values)) {
 results_cv[order(-results_cv$cv_accuracy), ]
 # Best performance is mtry=16, nmin=5, accuracy=0.9668184
 # Refit
-set.seed(432)
+set.seed(43201)
 
 final_fit <- RLT::RLT(
   train_x, train_y,
@@ -586,7 +584,7 @@ We classify the seven-level `NObeyesdad` outcome from the other 16 predictors in
 
 ### Tuning and Selection
 
-With seed 43201, reserve a stratified 20% test set, used only once after model selection. Compare 15 settings with the same stratified five folds on the remaining data: linear, polynomial (degrees 2 and 3), and radial kernels. Tune cost `C`, which penalizes margin violations; for radial kernels also tune `gamma`, which controls boundary locality. Polynomial `gamma = 1/p` and `coef0 = 1`, where `p` is the encoded predictor count. Within each fold, center and scale encoded predictors using that fold's training data only. Select the setting with the lowest mean cross-validation misclassification rate and compare it with a majority-class baseline.
+Reuse KNN's seed-43201 stratified 80/20 split so all supervised models are tested on the same observations. Compare 15 settings with the same stratified five folds on the training data: linear, polynomial (degrees 2 and 3), and radial kernels. Tune cost `C`, which penalizes margin violations; for radial kernels also tune `gamma`, which controls boundary locality. Polynomial `gamma = 1/p` and `coef0 = 1`, where `p` is the encoded predictor count. Within each fold, center and scale encoded predictors using that fold's training data only. Select the setting with the lowest mean cross-validation misclassification rate and compare it with a majority-class baseline.
 
 ```{r}
 #| fig-width: 7.5
@@ -625,11 +623,8 @@ X <- model.matrix(~ ., data = predictor_data)[, -1, drop = FALSE]
 p <- ncol(X)
 
 set.seed(43201)
-test_index <- unlist(lapply(class_levels, function(cl) {
-  rows <- which(y == cl)
-  sample(rows, size = floor(0.2 * length(rows)))
-}), use.names = FALSE)
-train_index <- setdiff(seq_along(y), test_index)
+train_index <- as.vector(train_rows)
+test_index <- setdiff(seq_along(y), train_index)
 
 fold_id <- integer(length(train_index))
 y_train <- y[train_index]
@@ -786,7 +781,7 @@ macro_recall <- mean(tp / (tp + fn))
 kable(confusion_short, caption = "Held-out confusion matrix (rows: actual; columns: predicted)")
 ```
 
-The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The one-vs-rest counts show which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
+The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The confusion matrix shows which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
 
 ## Conclusions
 
@@ -800,7 +795,7 @@ Katherine Yang: question and background, data preparation and exploration, hiera
 
 ### AI Assistance
 
-An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help troubleshoot errors and create and format tables and graphs.
+An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help troubleshoot errors, to create and format tables and graphs, and to ensure the supervised learning methods were consistent in train/test split and cross-validation.
 
 ## References
 
