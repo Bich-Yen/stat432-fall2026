@@ -358,57 +358,183 @@ df$NObeyesdad <- factor(
   df$NObeyesdad,
   levels = levels(df$NObeyesdad), 
   ordered = FALSE
-  )
+)
 
 # Perform a 80/20 data split
 train_rows <- createDataPartition(y = df$NObeyesdad, p = 0.80, list = FALSE)
 train_data <- df[train_rows, ]
 test_data  <- df[-train_rows, ]
 
-# Create 5-folds for cross-validation
-knn_folds <- createFolds(train_data$NObeyesdad, k = 5, returnTrain = TRUE)
+# This creates stratified folds in train_data only.
+# Reuse this same fold_id for the other models if you want identical folds.
+fold_id <- integer(nrow(train_data))
+for (cl in levels(train_data$NObeyesdad)) {
+  rows <- which(train_data$NObeyesdad == cl)
+  fold_id[rows] <- sample(rep(1:5, length.out = length(rows)))
+}
 
-# Set up
-knn_control <- trainControl(
-  method = "cv",
-  number = 5,
-  index = knn_folds
-)
-knn_grid <- expand.grid(
-  kmax = 1:20,
-  distance = c(1, 2), # 1 = Manhattan, 2 = Euclidean
-  kernel = c("rectangular", "triangular", "epanechnikov", 
-             "biweight", "triweight", "gaussian", "optimal")
-)
+gower_distance <- function(reference, newdata) {
+  d <- matrix(0, nrow(newdata), nrow(reference))
+  
+  for (v in names(reference)) {
+    ref <- reference[[v]]
+    new <- newdata[[v]]
+    
+    if (is.numeric(ref)) {
+      span <- diff(range(ref))
+      if (span > 0) d <- d + pmin(1, abs(outer(new, ref, "-")) / span)
+    } else if (is.ordered(ref)) {
+      span <- nlevels(ref) - 1
+      if (span > 0) {
+        d <- d + abs(outer(as.integer(new), as.integer(ref), "-")) / span
+      }
+    } else {
+      d <- d + 1.0 * outer(as.character(new), as.character(ref), "!=")
+    }
+  }
+  
+  d / length(names(reference))
+}
 
-# Tune parameter k (number of clusters)
-# Manhattan distance
-knn_fit <- train(
-  NObeyesdad ~ .,
-  data = train_data,
-  method = "kknn",
-  trControl = knn_control,
-  tuneGrid = knn_grid,
-  preProcess = c("center", "scale")
-)
+gower_predict <- function(d, reference_y, k, kernel) {
+  class_levels <- levels(reference_y)
+  
+  predictions <- vapply(seq_len(nrow(d)), function(i) {
+    order_i <- order(d[i, ], seq_len(ncol(d)))
+    neighbors <- order_i[seq_len(k)]
+    radius <- max(d[i, order_i[k + 1]], 1e-6)
+    u <- pmax(1e-6, pmin(1 - 1e-6, d[i, neighbors] / radius))
+    
+    weights <- switch(
+      kernel,
+      rectangular = rep(1, k),
+      triangular = 1 - u,
+      epanechnikov = 0.75 * (1 - u^2),
+      biweight = dbeta((u + 1) / 2, 3, 3),
+      triweight = dbeta((u + 1) / 2, 4, 4),
+      gaussian = dnorm(u * abs(qnorm(1 / (2 * (k + 1)))),
+                       mean = 0, sd = 1),
+      cos = cos(u * pi / 2)
+    )
+    
+    neighbor_classes <- as.integer(reference_y[neighbors])
+    scores <- vapply(seq_along(class_levels), function(cl) {
+      sum(weights[neighbor_classes == cl])
+    }, numeric(1))
+    
+    tied <- which(abs(scores - max(scores)) < 1e-12)
+    winner <- neighbor_classes[which(neighbor_classes %in% tied)[1]]
+    class_levels[winner]
+  }, character(1))
+  
+  factor(predictions, levels = class_levels)
+}
 
-summary(knn_fit)
+predictors <- setdiff(names(train_data), "NObeyesdad")
+grid <- expand.grid(
+  k = 1:10,
+  distance = c("Manhattan", "Euclidean", "Gower"),
+  kernel = c("rectangular", "triangular", "epanechnikov",
+             "biweight", "triweight", "gaussian", "cos"),
+  stringsAsFactors = FALSE
+)
+fold_accuracy <- matrix(NA_real_, 5, nrow(grid))
+
+for (fold in 1:5) {
+  valid_rows <- fold_id == fold
+  fold_train <- train_data[!valid_rows, , drop = FALSE]
+  fold_valid <- train_data[valid_rows, , drop = FALSE]
+  
+  gower_d <- gower_distance(
+    fold_train[, predictors, drop = FALSE],
+    fold_valid[, predictors, drop = FALSE]
+  )
+  
+  for (j in seq_len(nrow(grid))) {
+    if (grid$distance[j] == "Gower") {
+      pred <- gower_predict(
+        gower_d, fold_train$NObeyesdad, grid$k[j], grid$kernel[j]
+      )
+    } else {
+      distance_code <- if (grid$distance[j] == "Manhattan") 1 else 2
+      fit <- kknn::kknn(
+        NObeyesdad ~ .,
+        train = fold_train,
+        test = fold_valid,
+        k = grid$k[j],
+        distance = distance_code,
+        kernel = grid$kernel[j],
+        scale = TRUE
+      )
+      pred <- fit$fitted.values
+    }
+    
+    fold_accuracy[fold, j] <-
+      mean(pred == fold_valid$NObeyesdad)
+  }
+}
+
+grid$cv_accuracy <- colMeans(fold_accuracy)
+grid$cv_error <- 1 - grid$cv_accuracy
+grid[which.max(grid$cv_accuracy), ]
+
+# Best model by distance
+best_indices <- unlist(lapply(unique(grid$distance), function(d) {
+  rows <- which(grid$distance == d)
+  rows[which.max(grid$cv_accuracy[rows])]
+}))
+
+best_by_distance <- grid[best_indices, ]
+best_by_distance
 
 # Choose best model and evaluate it
-knn.fit_best <- knn.fit_manhattan
-test_pred <- predict(knn.fit_best, newdata = test_data)
-test_cm <- confusionMatrix(data = test_pred, reference = test_data$NObeyesdad)
+knn_best <- grid[which.max(grid$cv_accuracy), ]
 
-test_cm
-test_cv <- 1 - test_cm$overall["Accuracy"] # test misclassification rate
-test_cv
+if (knn_best$distance == "Gower") {
+  test_d <- gower_distance(
+    train_data[, predictors, drop = FALSE],
+    test_data[, predictors, drop = FALSE]
+  )
+  
+  test_pred <- gower_predict(
+    test_d,
+    train_data$NObeyesdad,
+    k = knn_best$k,
+    kernel = knn_best$kernel
+  )
+} else {
+  distance_code <- if (knn_best$distance == "Manhattan") 1 else 2
+  
+  test_fit <- kknn::kknn(
+    NObeyesdad ~ .,
+    train = train_data,
+    test = test_data,
+    k = knn_best$k,
+    distance = distance_code,
+    kernel = knn_best$kernel,
+    scale = TRUE
+  )
+  
+  test_pred <- test_fit$fitted.values
+}
+
+test_pred <- factor(test_pred, levels = levels(test_data$NObeyesdad))
+knn_test_pred <- test_pred
+cm <- table(Actual = test_data$NObeyesdad, Predicted = test_pred)
+
+accuracy <- mean(test_pred == test_data$NObeyesdad)
+macro_sensitivity <- mean(diag(cm) / rowSums(cm))
+
+cm
+test_cv <- 1 - accuracy
+macro_sensitivity # how well the model finds each class
 ```
 
 KNN was tested with Manhattan distance and Euclidean distance. The kernel type and $k$ were tuned wit leave-one-out cross-validation. KNN with Manhattan distance has a misclassification rate of 0.106, triangular as its best kernel, and $k = 7$ as its best number of clusters. KNN with Euclidean distance has a misclassification rate of about 0.156, biweight as its best kernel, and $k = 15$ as its best number of clusters. Based on the misclassification rate alone, it appears that the KNN with Manhattan distance is better due to its lower misclassification rate.
 
 KNN with Euclidean distance also has a larger number of clusters. "Larger neighborhoods average more noise, making the fitted function more stable. They also reach farther from the target, which can hide local features of the sine curve. Smaller neighborhoods retain those features but are more sensitive to the noise." (Zhu, 2026).
 
-The best settings for `knn.fit_manhattan` were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4)`. This is a fairly low test error, which suggests that the candidate model can make good predictions. However, it would be difficult to generalize this model because a large majority of the data was synthetically generated.
+The best settings for KNN were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4)`. This is a fairly low test error, which suggests that the candidate model can make good predictions. However, it would be difficult to generalize this model because a large majority of the data was synthetically generated.
 
 ### Random Forest
 
@@ -533,6 +659,7 @@ final_labels <- factor(
   levels = 0:6,
   labels = levels(train_y)
 )
+rf_test_pred <- final_labels
 
 final_accuracy <- mean(final_labels == test_y)
 
@@ -560,29 +687,13 @@ importance_table <- importance_table[
 knitr::kable(importance_table, digits = 4)
 ```
 
-### Classification Tree
+### SVM
 
-Source: <https://quantdev.ssri.psu.edu/tutorials/introduction-classification-regression-trees>
-
-```{r}
-##library(rpart)
-#set.seed(43201)
-
-# Prepare data
-#tree_df <- df
-#tree_df$NObeyesdad <- factor(tree_df$NObeyesdad, ordered = FALSE)
-
-# 80/20 split
-#tree_train <- tree_df[]
-```
-
-## Analysis Skill
-
-### Goal and Data
+#### Goal and Data
 
 We classify the seven-level `NObeyesdad` outcome from the other 16 predictors in the [UCI obesity dataset](https://doi.org/10.24432/C5H31Z). The 2,111 records have no missing values; class counts range from 272 to 351. Nominal predictors are dummy-coded; ordered `CAEC` and `CALC` use ordered-factor contrasts. A linear kernel tests a straight boundary in the encoded predictors; polynomial and radial kernels allow nonlinear boundaries. UCI reports that 77% of records were synthetically generated, so strong performance may not generalize to independently collected populations.
 
-### Tuning and Selection
+#### Tuning and Selection
 
 Reuse KNN's seed-43201 stratified 80/20 split so all supervised models are tested on the same observations. Compare 15 settings with the same stratified five folds on the training data: linear, polynomial (degrees 2 and 3), and radial kernels. Tune cost `C`, which penalizes margin violations; for radial kernels also tune `gamma`, which controls boundary locality. Polynomial `gamma = 1/p` and `coef0 = 1`, where `p` is the encoded predictor count. Within each fold, center and scale encoded predictors using that fold's training data only. Select the setting with the lowest mean cross-validation misclassification rate and compare it with a majority-class baseline.
 
@@ -742,7 +853,7 @@ kable(report_grid, align = c("l", "r", "c"))
 
 **Selected setting:** `r grid$candidate[best_index]` (mean CV error `r sprintf("%.3f", grid$cv_error[best_index])`). The majority-class baseline has mean CV error `r sprintf("%.3f", baseline_cv_error)`.
 
-### Held-Out Evaluation
+#### Held-Out Evaluation
 
 Refit the selected setting on the complete training set, then evaluate once on the reserved test set. The confusion matrix shows the actual and predicted class for each held-out record.
 
@@ -757,6 +868,7 @@ test_pred <- factor(
   predict(final_fit, final_transform$other),
   levels = class_levels
 )
+svm_test_pred <- test_pred
 test_truth <- factor(y[test_index], levels = class_levels)
 test_majority_class <- names(which.max(table(y[train_index])))
 baseline_test_accuracy <- mean(test_truth == test_majority_class)
@@ -783,6 +895,76 @@ kable(confusion_short, caption = "Held-out confusion matrix (rows: actual; colum
 
 The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The confusion matrix shows which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
 
+### Comparisons
+
+```{r}
+test_truth_shared <- factor(test_data$NObeyesdad)
+predictions <- list(
+  KNN = knn_test_pred,
+  Random_Forest = rf_test_pred,
+  SVM = svm_test_pred
+)
+
+metrics <- do.call(rbind, lapply(names(predictions), function(model) {
+  pred <- factor(predictions[[model]], levels = levels(test_truth_shared))
+  cm <- table(Actual = test_truth_shared, Predicted = pred)
+  tp <- diag(cm)
+  fn <- rowSums(cm) - tp
+  fp <- colSums(cm) - tp
+  tn <- sum(cm) - tp - fn - fp
+
+  data.frame(
+    Model = model,
+    Sensitivity = mean(tp / (tp + fn)),
+    Specificity = mean(tn / (tn + fp))
+  )
+}))
+
+class_metrics <- data.frame(Class = levels(test_truth_shared))
+for (model in names(predictions)) {
+  pred <- factor(predictions[[model]], levels = levels(test_truth_shared))
+  cm <- table(Actual = test_truth_shared, Predicted = pred)
+  tp <- diag(cm)
+  fn <- rowSums(cm) - tp
+  fp <- colSums(cm) - tp
+  tn <- sum(cm) - tp - fn - fp
+  model_name <- gsub("_", " ", model)
+
+  class_metrics[[paste(model_name, "Sensitivity")]] <- tp / (tp + fn)
+  class_metrics[[paste(model_name, "Specificity")]] <- tn / (tn + fp)
+}
+class_metrics$Class <- gsub("_", " ", class_metrics$Class)
+
+kable(
+  class_metrics,
+  digits = 3,
+  caption = "Held-out sensitivity and specificity by obesity class and model"
+)
+
+model_colors <- hcl.colors(nrow(metrics), palette = "Pastel 1")
+old_par <- par(mfrow = c(1, 2), mar = c(7, 4, 3, 1))
+
+plot_metric <- function(values, title) {
+  barplot(
+    values,
+    names.arg = metrics$Model,
+    col = model_colors,
+    ylim = c(0, 1),
+    yaxt = "n",
+    ylab = title,
+    main = title,
+    cex.names = 0.8
+  )
+  axis(2, at = seq(0, 1, by = 0.2),
+       labels = paste0(seq(0, 100, by = 20), "%"),
+       las = 1)
+}
+
+plot_metric(metrics$Sensitivity, "Macro sensitivity")
+plot_metric(metrics$Specificity, "Macro specificity")
+par(old_par)
+```
+
 ## Conclusions
 
 ### Findings, Limitations, Possible Improvements
@@ -795,7 +977,7 @@ Katherine Yang: question and background, data preparation and exploration, hiera
 
 ### AI Assistance
 
-An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help troubleshoot errors, to create and format tables and graphs, and to ensure the supervised learning methods were consistent in train/test split and cross-validation.
+An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help with coding, to troubleshoot errors, to create and format tables and graphs, and to ensure the supervised learning methods were consistent in train/test split and cross-validation.
 
 ## References
 
