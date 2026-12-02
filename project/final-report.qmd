@@ -920,7 +920,8 @@ metrics <- do.call(rbind, lapply(names(predictions), function(model) {
   )
 }))
 
-class_metrics <- data.frame(Class = levels(test_truth_shared))
+class_sensitivity <- data.frame(Class = levels(test_truth_shared))
+class_specificity <- data.frame(Class = levels(test_truth_shared))
 for (model in names(predictions)) {
   pred <- factor(predictions[[model]], levels = levels(test_truth_shared))
   cm <- table(Actual = test_truth_shared, Predicted = pred)
@@ -930,15 +931,22 @@ for (model in names(predictions)) {
   tn <- sum(cm) - tp - fn - fp
   model_name <- gsub("_", " ", model)
 
-  class_metrics[[paste(model_name, "Sensitivity")]] <- tp / (tp + fn)
-  class_metrics[[paste(model_name, "Specificity")]] <- tn / (tn + fp)
+  class_sensitivity[[model_name]] <- tp / (tp + fn)
+  class_specificity[[model_name]] <- tn / (tn + fp)
 }
-class_metrics$Class <- gsub("_", " ", class_metrics$Class)
+class_sensitivity$Class <- gsub("_", " ", class_sensitivity$Class)
+class_specificity$Class <- gsub("_", " ", class_specificity$Class)
 
 kable(
-  class_metrics,
+  class_sensitivity,
   digits = 3,
-  caption = "Held-out sensitivity and specificity by obesity class and model"
+  caption = "Held-out sensitivity by obesity class and model"
+)
+
+kable(
+  class_specificity,
+  digits = 3,
+  caption = "Held-out specificity by obesity class and model"
 )
 
 model_colors <- hcl.colors(nrow(metrics), palette = "Pastel 1")
