@@ -123,23 +123,6 @@ df$NObeyesdad <- ordered(
 X <- df[, -ncol(df)] # removes last column of df (response)
 
 # Exploration
-# boxplots of numerical variables
-par(mfrow = c(1, 3))
-boxplot(df$Age,
-        main = "Age Distribution",
-        ylab = "Age",
-        col = "deepskyblue")
-
-boxplot(df$Height,
-        main = "Height Distribution",
-        ylab = "Height",
-        col = "darkorange")
-
-boxplot(df$Weight,
-        main = "Weight Distribution",
-        ylab = "Weight",
-        col = "indianred1")
-
 # Obesity level distribution
 par(mfrow = c(1, 1), mar = c(5, 9, 4, 2))
 obesity_counts <- table(df$NObeyesdad)
@@ -153,7 +136,7 @@ barplot(obesity_counts,
         )
 
 # Age vs. Obesity Level
-par(mfrow = c(1, 1))
+par(mfrow = c(1, 2))
 boxplot(Age ~ NObeyesdad, data = df, 
         horizontal = TRUE,
         las = 1,
@@ -163,27 +146,57 @@ boxplot(Age ~ NObeyesdad, data = df,
         col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
 )
 
-# Height vs. Obesity Level
-par(mfrow = c(1, 1))
-boxplot(Height ~ NObeyesdad, data = df, 
+# FCVC vs. Obesity Level
+boxplot(FCVC ~ NObeyesdad, data = df, 
         horizontal = TRUE,
         las = 1,
-        main = "Height by Obesity Level",
-        xlab = "Height",
+        main = "FCVC by Obesity Level",
+        xlab = "FCVC",
         ylab = "",
         col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
 )
 
-# Weight vs. Obesity Level
-par(mfrow = c(1, 1))
-boxplot(Weight ~ NObeyesdad, data = df, 
+# NCP vs. Obesity Level
+par(mfrow = c(1, 2))
+boxplot(NCP ~ NObeyesdad, data = df, 
         horizontal = TRUE,
         las = 1,
-        main = "Weight by Obesity Level",
-        xlab = "Weight",
+        main = "NCP by Obesity Level",
+        xlab = "NCP",
         ylab = "",
         col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
-        )
+)
+
+# CH20 vs. Obesity Level
+boxplot(CH2O ~ NObeyesdad, data = df, 
+        horizontal = TRUE,
+        las = 1,
+        main = "CH2O by Obesity Level",
+        xlab = "CH2O",
+        ylab = "",
+        col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
+)
+
+# FAF vs. Obesity Level
+par(mfrow = c(1, 2))
+boxplot(FAF ~ NObeyesdad, data = df, 
+        horizontal = TRUE,
+        las = 1,
+        main = "FAF by Obesity Level",
+        xlab = "FAF",
+        ylab = "",
+        col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
+)
+
+# TUE vs. Obesity Level
+boxplot(TUE ~ NObeyesdad, data = df, 
+        horizontal = TRUE,
+        las = 1,
+        main = "TUE by Obesity Level",
+        xlab = "TUE",
+        ylab = "",
+        col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
+)
 ```
 
 There are many outliers for the age distribution box plot, but we decided to keep the observations. Since most of the outliers are older people, removing them would not be representative of the population. The distribution for the obesity levels are balanced because of the authors' prepossessing, so no further balancing was needed.
@@ -228,30 +241,6 @@ cluster5 <- cutree(h_cluster3, k = 5)
 cluster10 <- cutree(h_cluster3, k = 10)
 cluster15 <- cutree(h_cluster3, k = 15)
 cluster20 <- cutree(h_cluster3, k = 20)
-
-# table(cluster2)
-# table(cluster3)
-# table(cluster4)
-# table(cluster5)
-# table(cluster10)
-# table(cluster15)
-# table(cluster20)
-
-# Find lengths
-length3 <- silhouette(cluster3, gower_distance)
-length4 <- silhouette(cluster4, gower_distance)
-length5 <- silhouette(cluster5, gower_distance)
-
-# Compare averages of silouhette widths
-avg_sil3 <- mean(length3[,3])
-avg_sil4 <- mean(length4[,3])
-avg_sil5 <- mean(length5[,3])
-
-# Results for k = 3, 4, and 5
-data.frame(
-  k = c(3, 4, 5),
-  avg_silhouette = c(avg_sil3, avg_sil4, avg_sil4)
-)
 ```
 
 ### Spectral Clustering
@@ -430,7 +419,10 @@ gower_predict <- function(d, reference_y, k, kernel) {
   factor(predictions, levels = class_levels)
 }
 
-predictors <- setdiff(names(train_data), "NObeyesdad")
+predictors <- setdiff(
+  names(train_data),
+  c("NObeyesdad", "Weight", "Height")
+)
 grid <- expand.grid(
   k = 1:10,
   distance = c("Manhattan", "Euclidean", "Gower"),
@@ -459,8 +451,8 @@ for (fold in 1:5) {
       distance_code <- if (grid$distance[j] == "Manhattan") 1 else 2
       fit <- kknn::kknn(
         NObeyesdad ~ .,
-        train = fold_train,
-        test = fold_valid,
+        train = fold_train[, c(predictors, "NObeyesdad"), drop = FALSE],
+        test = fold_valid[, c(predictors, "NObeyesdad"), drop = FALSE],
         k = grid$k[j],
         distance = distance_code,
         kernel = grid$kernel[j],
@@ -476,7 +468,6 @@ for (fold in 1:5) {
 
 grid$cv_accuracy <- colMeans(fold_accuracy)
 grid$cv_error <- 1 - grid$cv_accuracy
-grid[which.max(grid$cv_accuracy), ]
 
 # Best model by distance
 best_indices <- unlist(lapply(unique(grid$distance), function(d) {
@@ -507,8 +498,8 @@ if (knn_best$distance == "Gower") {
   
   test_fit <- kknn::kknn(
     NObeyesdad ~ .,
-    train = train_data,
-    test = test_data,
+    train = train_data[, c(predictors, "NObeyesdad"), drop = FALSE],
+    test = test_data[, c(predictors, "NObeyesdad"), drop = FALSE],
     k = knn_best$k,
     distance = distance_code,
     kernel = knn_best$kernel,
@@ -545,7 +536,10 @@ set.seed(43201)
 
 # Prepare data
 df$NObeyesdad <- as.factor(df$NObeyesdad) 
-predictor_names <- setdiff(names(df), "NObeyesdad")
+predictor_names <- setdiff(
+  names(df),
+  c("NObeyesdad", "Weight", "Height")
+)
 y <- df$NObeyesdad # Response
 
 # Reuse the stratified train/test split from the KNN analysis
@@ -573,7 +567,7 @@ for (class_name in levels(train_y)) {
     rep(1:5, length.out = length(idx))
   )
 }
-mtry_values <- c(4, 8, 12, 16)
+mtry_values <- c(4, 8, 12, 14)
 nmin_values <- c(5, 10, 20, 30)
 
 results_cv <- data.frame(
@@ -636,7 +630,7 @@ for (i in seq_along(mtry_values)) {
   }
 }
 results_cv[order(-results_cv$cv_accuracy), ]
-# Best performance is mtry=16, nmin=5, accuracy=0.9668184
+best_rf <- results_cv[which.max(results_cv$cv_accuracy), ]
 # Refit
 set.seed(43201)
 
@@ -644,8 +638,8 @@ final_fit <- RLT::RLT(
   train_x, train_y,
   model = "classification",
   ntrees = 500,
-  mtry = 16,
-  nmin = 5,
+  mtry = best_rf$mtry,
+  nmin = best_rf$nmin,
   resample.prob = 1,
   replacement = TRUE,
   use.cores = 1,
@@ -691,7 +685,7 @@ knitr::kable(importance_table, digits = 4)
 
 #### Goal and Data
 
-We classify the seven-level `NObeyesdad` outcome from the other 16 predictors in the [UCI obesity dataset](https://doi.org/10.24432/C5H31Z). The 2,111 records have no missing values; class counts range from 272 to 351. Nominal predictors are dummy-coded; ordered `CAEC` and `CALC` use ordered-factor contrasts. A linear kernel tests a straight boundary in the encoded predictors; polynomial and radial kernels allow nonlinear boundaries. UCI reports that 77% of records were synthetically generated, so strong performance may not generalize to independently collected populations.
+We classify the seven-level `NObeyesdad` outcome from the 14 remaining predictors in the [UCI obesity dataset](https://doi.org/10.24432/C5H31Z), excluding `Weight` and `Height` from the model inputs because the class label is based on BMI calculated from them. Both columns remain in the dataset. The 2,111 records have no missing values; class counts range from 272 to 351. Nominal predictors are dummy-coded; ordered `CAEC` and `CALC` use ordered-factor contrasts. A linear kernel tests a straight boundary in the encoded predictors; polynomial and radial kernels allow nonlinear boundaries. UCI reports that 77% of records were synthetically generated, so strong performance may not generalize to independently collected populations.
 
 #### Tuning and Selection
 
@@ -729,7 +723,11 @@ df$CAEC <- ordered(df$CAEC, levels = c("no", "Sometimes", "Frequently", "Always"
 df$CALC <- ordered(df$CALC, levels = c("no", "Sometimes", "Frequently", "Always"))
 
 y <- df$NObeyesdad
-predictor_data <- df[, setdiff(names(df), "NObeyesdad"), drop = FALSE]
+predictor_names <- setdiff(
+  names(df),
+  c("NObeyesdad", "Weight", "Height")
+)
+predictor_data <- df[, predictor_names, drop = FALSE]
 X <- model.matrix(~ ., data = predictor_data)[, -1, drop = FALSE]
 p <- ncol(X)
 
