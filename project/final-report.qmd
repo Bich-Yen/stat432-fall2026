@@ -99,7 +99,6 @@ Prior Work: Palechor and Manotas used De-La-Hoz Correa et al.'s research on deci
 library(knitr)
 df <- read.csv("data/ObesityDataSet_raw_and_data_sinthetic.csv")
 
-
 # Transform categorical predictors into factors (including response)
 # We won't need the response here, but it'll be useful in supervised learning
 cat_cols <- c("Gender", "family_history_with_overweight", "FAVC", "CAEC",
@@ -137,20 +136,25 @@ barplot(obesity_counts,
 
 # Age vs. Obesity Level
 par(mfrow = c(1, 2))
+par(mar = c(5.1, 9.5, 4.1, 0.5))
 boxplot(Age ~ NObeyesdad, data = df, 
         horizontal = TRUE,
         las = 1,
         main = "Age by Obesity Level",
+        cex.main = 0.8,
         xlab = "Age",
         ylab = "",
         col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
 )
 
 # FCVC vs. Obesity Level
+par(mar = c(5.1, 0.5, 4.1, 1))
 boxplot(FCVC ~ NObeyesdad, data = df, 
         horizontal = TRUE,
         las = 1,
+        yaxt = "n",
         main = "FCVC by Obesity Level",
+        cex.main = 0.8,
         xlab = "FCVC",
         ylab = "",
         col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
@@ -158,20 +162,25 @@ boxplot(FCVC ~ NObeyesdad, data = df,
 
 # NCP vs. Obesity Level
 par(mfrow = c(1, 2))
+par(mar = c(5.1, 9.5, 4.1, 0.5))
 boxplot(NCP ~ NObeyesdad, data = df, 
         horizontal = TRUE,
         las = 1,
         main = "NCP by Obesity Level",
+        cex.main = 0.8,
         xlab = "NCP",
         ylab = "",
         col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
 )
 
 # CH20 vs. Obesity Level
+par(mar = c(5.1, 0.5, 4.1, 1))
 boxplot(CH2O ~ NObeyesdad, data = df, 
         horizontal = TRUE,
         las = 1,
+        yaxt = "n",
         main = "CH2O by Obesity Level",
+        cex.main = 0.8,
         xlab = "CH2O",
         ylab = "",
         col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
@@ -179,20 +188,25 @@ boxplot(CH2O ~ NObeyesdad, data = df,
 
 # FAF vs. Obesity Level
 par(mfrow = c(1, 2))
+par(mar = c(5.1, 9.5, 4.1, 0.5))
 boxplot(FAF ~ NObeyesdad, data = df, 
         horizontal = TRUE,
         las = 1,
         main = "FAF by Obesity Level",
+        cex.main = 0.8,
         xlab = "FAF",
         ylab = "",
         col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
 )
 
 # TUE vs. Obesity Level
+par(mar = c(5.1, 0.5, 4.1, 1))
 boxplot(TUE ~ NObeyesdad, data = df, 
         horizontal = TRUE,
         las = 1,
+        yaxt = "n",
         main = "TUE by Obesity Level",
+        cex.main = 0.8,
         xlab = "TUE",
         ylab = "",
         col = hcl.colors(length(obesity_counts), palette = "Pastel 1")
