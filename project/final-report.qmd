@@ -937,19 +937,60 @@ for (model in names(predictions)) {
 class_sensitivity$Class <- gsub("_", " ", class_sensitivity$Class)
 class_specificity$Class <- gsub("_", " ", class_specificity$Class)
 
-kable(
-  class_sensitivity,
-  digits = 3,
-  caption = "Held-out sensitivity by obesity class and model"
-)
-
-kable(
-  class_specificity,
-  digits = 3,
-  caption = "Held-out specificity by obesity class and model"
-)
-
 model_colors <- hcl.colors(nrow(metrics), palette = "Pastel 1")
+class_labels <- c(
+  "Insufficient", "Normal", "Overweight I", "Overweight II",
+  "Obesity I", "Obesity II", "Obesity III"
+)
+
+class_sensitivity_matrix <- t(as.matrix(class_sensitivity[, -1, drop = FALSE]))
+class_specificity_matrix <- t(as.matrix(class_specificity[, -1, drop = FALSE]))
+colnames(class_sensitivity_matrix) <- class_labels
+colnames(class_specificity_matrix) <- class_labels
+
+model_names <- gsub("_", " ", names(predictions))
+old_par <- par(no.readonly = TRUE)
+layout(matrix(c(1, 2, 3, 3), nrow = 2, byrow = TRUE),
+       heights = c(5, 0.75))
+
+plot_class_metric <- function(values, title) {
+  par(mar = c(8, 4, 4, 1))
+  barplot(
+    values,
+    beside = TRUE,
+    names.arg = class_labels,
+    col = model_colors,
+    ylim = c(0, 1),
+    yaxt = "n",
+    ylab = "",
+    main = title,
+    las = 2,
+    cex.names = 1.0
+  )
+  axis(
+    2,
+    at = seq(0, 1, by = 0.2),
+    labels = paste0(seq(0, 100, by = 20), "%"),
+    las = 1
+  )
+}
+
+plot_class_metric(class_sensitivity_matrix, "Sensitivity by obesity class")
+plot_class_metric(class_specificity_matrix, "Specificity by obesity class")
+
+par(mar = c(0, 0, 0, 0))
+plot.new()
+legend(
+  "center",
+  legend = model_names,
+  fill = model_colors,
+  horiz = TRUE,
+  bty = "n",
+  cex = 0.8
+)
+layout(1)
+par(old_par)
+
 old_par <- par(mfrow = c(1, 2), mar = c(7, 4, 3, 1))
 
 plot_metric <- function(values, title) {
@@ -959,7 +1000,7 @@ plot_metric <- function(values, title) {
     col = model_colors,
     ylim = c(0, 1),
     yaxt = "n",
-    ylab = title,
+    ylab = "",
     main = title,
     cex.names = 0.8
   )
