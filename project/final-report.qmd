@@ -22,27 +22,25 @@ project:
   execute-dir: project
 ---
 
-Links:
+# Obesity Levels Based on Eating Habits and Physical Condition
 
-<https://archive.ics.uci.edu/dataset/544/estimation+of+obesity+levels+based+on+eating+habits+and+physical+condition>
-
-<https://www.sciencedirect.com/science/article/pii/S2352340919306985?via%3Dihub>
-
-Authors:
+**Authors:**
 
 Bich-Yen Pham (NetID: bpham9, GitHub: Bich-Yen)
 
 Katherine Yang (NetID: kyang53, GitHub: katherinesophieyang)
 
+**Dataset:** <https://archive.ics.uci.edu/dataset/544/estimation+of+obesity+levels+based+on+eating+habits+and+physical+condition>
+
 ## Question and Background
 
-Motivation: Obesity is an important public health concern that is associated with other health issues. We chose this dataset because we want to investigate how eating habits and physical activity/condition relate to obesity levels and how we can use statistical methods to identify patterns in health data. More specifically, we want to see how we can group people based on similar behaviors and we want to see how different lifestyles are associated with different obesity levels/classifications.
+**Motivation:** Obesity is an important public health concern that is associated with other health issues. We chose this dataset because we want to investigate how eating habits and physical activity/condition relate to obesity levels and how we can use statistical methods to identify patterns in health data. More specifically, we want to see how we can group people based on similar behaviors and we want to see how different lifestyles are associated with different obesity levels/classifications.
 
-Data Source: Dataset for estimation of obesity levels based on eating habits and physical condition in individuals from Colombia, Peru and Mexico (Mendoza-Palechor, F., & Hoz-Manotas, A., 2019).
+**Data Source:** Dataset for estimation of obesity levels based on eating habits and physical condition in individuals from Colombia, Peru and Mexico (Mendoza-Palechor, F., & Hoz-Manotas, A., 2019).
 
-There are 2111 observations and 17 attributes/variables, with them relating to eating habits and physical activity. The data was collected by a survey were people anonymously answered questions; this survey was accessible online for 30 days. Once all the data was collected and labeled, a new variable was created to classify obesity levels.
+There are 2111 observations and 17 attributes/variables, with them relating to eating habits and physical activity. The responses were collected from an anonyous online web survey, which was accessible for 30 days. Once all the data were collected and labeled, a new variable was created to classify obesity levels.
 
-- Eating habits: ​
+- **Eating habits: ​**
 
   - Frequent consumption of high caloric food (FAVC)​
 
@@ -56,7 +54,7 @@ There are 2111 observations and 17 attributes/variables, with them relating to e
 
   - Consumption of alcohol (CALC)​
 
-- Physical condition:​
+- **Physical condition:​**
 
   - Calories consumption monitoring (SCC)​
 
@@ -66,9 +64,9 @@ There are 2111 observations and 17 attributes/variables, with them relating to e
 
   - Transportation used (MTRANS)​
 
-- Others: Gender, Age, Height, and Weight​
+- **Others:** Gender, Age, Height, Weight​, Family History of Overweight
 
-- Class: Insufficient Weight, Normal Weight, Overweight Level I, Overweight Level II, Obesity Type I, Obesity Type II and Obesity Type II​
+- **Class:** Insufficient Weight, Normal Weight, Overweight Level I, Overweight Level II, Obesity Type I, Obesity Type II and Obesity Type II​
 
 The obesity classes were created by calculating the mass body index
 
@@ -90,7 +88,17 @@ and the results were categorized with obesity classifications from the World Hea
 
 The authors original data of 485 records were unbalanced, with most observations classified as having a normal weight. If the authors proceeded with their unbalanced data, then the models they would have created "would learn to identify correctly the category with most records compared with the categories with less data" (Mendoza-Palechor & Hoz-Manotas, 2019). The authors synthetically generated 77% of the data using the Weka tool and SMOTE filter.
 
-Prior Work: Palechor and Manotas used De-La-Hoz Correa et al.'s research on decision trees estimating obesity levels to develop their dataset​ (Hoz-Correa et al., 2019).
+**Prior Work:** Palechor and Manotas used De-La-Hoz Correa et al.'s research on decision trees estimating obesity levels to develop their dataset​ (Hoz-Correa et al., 2019).
+
+**Goals:**
+
+- 1\. How are eating habits and physical condition/activity associated with obesity levels?​
+
+- 2\. Can clustering methods find meaningful patterns among individuals with different lifestyles?​
+
+- 3\. Can we predict obesity levels based on eating habits and physical condition/activity?​
+
+- 4\. Which factors contribute the most to distinguishing obesity categories?​
 
 ## Data Preparation and Exploration
 
@@ -121,7 +129,7 @@ df$NObeyesdad <- ordered(
 
 X <- df[, -ncol(df)] # removes last column of df (response)
 
-# Exploration
+# Exploration for ontinuous variables
 # Obesity level distribution
 par(mfrow = c(1, 1), mar = c(5, 9, 4, 2))
 obesity_counts <- table(df$NObeyesdad)
@@ -213,9 +221,107 @@ boxplot(TUE ~ NObeyesdad, data = df,
 )
 ```
 
-There are many outliers for the age distribution box plot, but we decided to keep the observations. Since most of the outliers are older people, removing them would not be representative of the population. The distribution for the obesity levels are balanced because of the authors' prepossessing, so no further balancing was needed.
+There are many outliers for the age distribution by obesity level box plot, but we decided to keep the observations. Since most of the outliers are older people, removing them would not be representative of the population. The distribution for the obesity levels are balanced because of the authors' prepossessing, so no further balancing was needed.
 
-There is no clear pattern for the age by obesity level and height by obesity level box plots, but there is a trend for the weight by obesity level box plot. As average weight increases, obesity levels increase.
+There is no clear pattern for the other continuous predictors by obesity level box plots, except for FAF by obesity level. As the median physical activity frequency increase, the obesity class label decreases (from obesity type III to insufficient weight).
+
+```{r}
+#| fig-width: 12
+#| fig-height: 7
+# Exploration for categorical variables
+obesity_labels <- c(
+  "Insuf.", "Normal", "Overwt I", "Overwt II",
+  "Obesity I", "Obesity II", "Obesity III"
+)
+
+make_class_props <- function(variable) {
+  proportions <- prop.table(
+    table(df$NObeyesdad, df[[variable]]),
+    margin = 1
+  )
+  rownames(proportions) <- obesity_labels
+  proportions
+}
+
+plot_prop_pair <- function(left_props, left_title, right_props, right_title) {
+  old_par <- par(no.readonly = TRUE)
+  layout(
+    matrix(c(1, 2, 3, 4), nrow = 2, byrow = TRUE),
+    heights = c(5, 1.5)
+  )
+
+  plot_one <- function(proportions, title, show_axis) {
+    par(mar = c(5.5, if (show_axis) 4 else 0.5, 3, 0.5))
+    colors <- hcl.colors(ncol(proportions), palette = "Pastel 1")
+    barplot(
+      t(proportions),
+      beside = FALSE,
+      col = colors,
+      ylim = c(0, 1),
+      names.arg = obesity_labels,
+      cex.lab = 1,
+      las = 1,
+      cex.names = 0.9,
+      cex.main = 1,
+      main = title,
+      ylab = if (show_axis) "Proportion" else "",
+      yaxt = "n"
+    )
+    if (show_axis) {
+      axis(
+        2,
+        at = seq(0, 1, by = 0.2),
+        labels = paste0(seq(0, 100, by = 20), "%"),
+        las = 1,
+        cex.axis = 1
+      )
+    }
+  }
+
+  plot_one(left_props, left_title, TRUE)
+  plot_one(right_props, right_title, FALSE)
+
+  plot_legend <- function(proportions) {
+    par(mar = c(0, 0, 0, 0))
+    plot.new()
+    legend(
+      "center",
+      legend = gsub("Public_Transportation", "Public transport",
+                    colnames(proportions)),
+      fill = hcl.colors(ncol(proportions), palette = "Pastel 1"),
+      horiz = FALSE,
+      ncol = 2,
+      bty = "n",
+      cex = 1
+    )
+  }
+
+  plot_legend(left_props)
+  plot_legend(right_props)
+  layout(1)
+  par(old_par)
+}
+
+gender_props <- make_class_props("Gender")
+family_props <- make_class_props("family_history_with_overweight")
+FAVC_props <- make_class_props("FAVC")
+CAEC_props <- make_class_props("CAEC")
+SMOKE_props <- make_class_props("SMOKE")
+SCC_props <- make_class_props("SCC")
+CALC_props <- make_class_props("CALC")
+MTRANS_props <- make_class_props("MTRANS")
+
+plot_prop_pair(gender_props, "Gender by Obesity Level",
+               family_props, "Family History by Obesity Level")
+plot_prop_pair(FAVC_props, "FAVC by Obesity Level",
+               CAEC_props, "CAEC by Obesity Level")
+plot_prop_pair(SMOKE_props, "SMOKE by Obesity Level",
+               SCC_props, "SCC by Obesity Level")
+plot_prop_pair(CALC_props, "CALC by Obesity Level",
+               MTRANS_props, "MTRANS by Obesity Level")
+```
+
+There is a clear imbalance of responses for the categorical predictors. For the gender chart, the proportion of males appears to seems to increase as obesity level increases (from insufficient weight to obesity type III), but the gender ratio flips between obesity type II and obesity type III. For the family history chart, there appears to be positive trend; the proportion of people with a family history of overweightness increases the obesity level increases. For the CAEC chart, the proportion of people who sometimes consume food between meals increases as the obesity level increases. The remaining variables do not seem to have a clear pattern.
 
 ## Unsupervised Learning
 
@@ -345,9 +451,11 @@ When increasing `k`, it is difficult to tell if there are distinguished clusters
 
 As $k$ increases, the bt_wt_ss value (ratio of between-cluster sum of squares to within-cluster sum of squares) decreases. $k = 2$ has the highest bt_wt_ss value, which would indicate that the clusters are farther apart from one another compared to the observations within their assigned cluster. However, the very low average silhouette score means there is weak separation.
 
-Overall, $k = 2$ may seem like the best number of clusters, but the evidence is weak. None of the $k$ values had strong evidence of separated clusters.
+Overall, $k = 2$ may seem like the best number of clusters, but the evidence is weak. None of the $k$ values have strong evidence of separated clusters.
 
 ## Supervised Learning
+
+To keep the supervised learning methods consistent, the models used the same seed, train/test split (80/20), and mean 5-fold cross validation.
 
 ### KNN
 
@@ -490,6 +598,7 @@ best_indices <- unlist(lapply(unique(grid$distance), function(d) {
 }))
 
 best_by_distance <- grid[best_indices, ]
+lowest_cv_error <- best_by_distance$"cv_error"[3]
 best_by_distance
 
 # Choose best model and evaluate it
@@ -528,18 +637,17 @@ knn_test_pred <- test_pred
 cm <- table(Actual = test_data$NObeyesdad, Predicted = test_pred)
 
 accuracy <- mean(test_pred == test_data$NObeyesdad)
-macro_sensitivity <- mean(diag(cm) / rowSums(cm))
+macro_sensitivity <- mean(diag(cm) / rowSums(cm)) # how well the model finds each class
 
 cm
 test_cv <- 1 - accuracy
-macro_sensitivity # how well the model finds each class
 ```
 
-KNN was tested with Manhattan distance and Euclidean distance. The kernel type and $k$ were tuned wit leave-one-out cross-validation. KNN with Manhattan distance has a misclassification rate of 0.106, triangular as its best kernel, and $k = 7$ as its best number of clusters. KNN with Euclidean distance has a misclassification rate of about 0.156, biweight as its best kernel, and $k = 15$ as its best number of clusters. Based on the misclassification rate alone, it appears that the KNN with Manhattan distance is better due to its lower misclassification rate.
+KNN was tuned by $k$, distance, and kernel type with mean 5-fold cross validation. The table above lists the best model for each distance type. Based on the misclassification rate alone, it appears that the KNN model with $k = 7$, Gower's distance, and a triangular kernel is best candidate model due to its lowest misclassification rate of `r round(lowest_cv_error, digits = 4) * 100`%.
 
-KNN with Euclidean distance also has a larger number of clusters. "Larger neighborhoods average more noise, making the fitted function more stable. They also reach farther from the target, which can hide local features of the sine curve. Smaller neighborhoods retain those features but are more sensitive to the noise." (Zhu, 2026).
+The candidate KNN models with Manhattan distance and Gower's distance have the same number of clusters; the candidate KNN model with Euclidean distance has two fewer clusters. "Larger neighborhoods average more noise, making the fitted function more stable. They also reach farther from the target, which can hide local features of the sine curve. Smaller neighborhoods retain those features but are more sensitive to the noise." (Zhu, 2026).
 
-The best settings for KNN were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4)`. This is a fairly low test error, which suggests that the candidate model can make good predictions. However, it would be difficult to generalize this model because a large majority of the data was synthetically generated.
+The best settings for KNN were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4) * 100`%. This is a somewhat low test error, but it is not lower than 10%. This suggests that the final model can make decent predictions around `r round(accuracy, digits = 4) * 100`% of the time. However, it would be difficult to generalize this model because a large majority of the data was synthetically generated.
 
 ### Random Forest
 
@@ -699,7 +807,7 @@ knitr::kable(importance_table, digits = 4)
 
 #### Goal and Data
 
-We classify the seven-level `NObeyesdad` outcome from the 14 remaining predictors in the [UCI obesity dataset](https://doi.org/10.24432/C5H31Z), excluding `Weight` and `Height` from the model inputs because the class label is based on BMI calculated from them. Both columns remain in the dataset. The 2,111 records have no missing values; class counts range from 272 to 351. Nominal predictors are dummy-coded; ordered `CAEC` and `CALC` use ordered-factor contrasts. A linear kernel tests a straight boundary in the encoded predictors; polynomial and radial kernels allow nonlinear boundaries. UCI reports that 77% of records were synthetically generated, so strong performance may not generalize to independently collected populations.
+This additional supervised classifier tests whether linear or nonlinear SVM boundaries can distinguish obesity classes using the same 14 predictors and shared test set as the other models. `Weight` and `Height` are excluded because the response is based on BMI calculated from them; both remain in the dataset.
 
 #### Tuning and Selection
 
@@ -1026,19 +1134,55 @@ plot_metric(metrics$Specificity, "Macro specificity")
 par(old_par)
 ```
 
+The final models for KNN, Random Forest, and SVM have higher specificity for obesity II and III and fairly good specificity for predicting insufficient weight and obesity type I. Since the authors generated a lot of responses for all other labels besides normal, the generated records could have more consistent patterns. Their performance worsens for normal weight, overweight I, and overweight II. Because these three obesity labels are neighbors, the lifestyle variables may not be able to distinguish among them. They predictors could be overlapping each other, which makes their boundaries harder to define.
+
+In terms of specificity, the three models did extremely well for all of the obesity levels. Specificity is calculated based on how well the models correctly identify class labels NOT labeled for its intended class. The six groups provide many negative cases, and the models had relatively low false positives.
+
+All three supervised models performed similarly for overall sensitivity and specificity. If we ranked the models, SVM did the worst, followed by KNN, and Random Forest did the best but not by much. The overall specificity is higher than the overall sensitivity because there were more negative cases than positive ones. A few false negatives could drastically lower the sensitivity.
+
+## Analysis SKILL
+
+GPT-5.6 Luna used a skill from a previous homework assignment, with modifications to fit the project requirements, to run the SVM analysis. We did not experience crashes, and it took the AI agent approximately 5 minutes to analyze the dataset.
+
+The refinements to the SKILL file were
+
+- removing any predictors that were related to the response (this was added mainly to remove weight and height from the analysis);
+
+- using a seed from earlier code chunks, if applicable;
+
+- using the same train/test split and evaluation method to select the final model, if applicable;
+
+- expanding the page limit to 2 pages;
+
+- not repeating background information;
+
+- replacing the TP/FP/TN/FN table with a confusion matrix.
+
 ## Conclusions
 
-### Findings, Limitations, Possible Improvements
+### Findings
+
+It was difficult to cluster due to having many observations (2000+) for the unsupervised learning methods. In addition, with the numerous observations, it was computationally expensive, and the report took about 20+ minutes to render (especially for the spectral clustering section). For the supervised learning methods, the final models had fairly good predictive performances, and they had decent sensitivity and specificity.
+
+We were not able to identify how eating habits and physical activity relate to obesity levels because these predictors were not able to fit into clusters easily. In terms of predicting obesity levels based on eating habits and physical activity, physical characteristics, such as gender and age were more important variables than the others. This does not mean lifestyle factors are unimportant; they simply contribute less to the model's predictive performance.
+
+### Limitations
+
+The final models were difficult to generalize because the authors synthetically generated 77% of the data. If these models were to be implemented, the population would be limited to Columbia, Peru, and Mexico because responses were collected from these countries. In addition, since the responses were recorded from an anonymous online web survey, there may be potentially response bias.
+
+### Possible Improvements
+
+We initially wanted to try dimensional reduction with principal component analysis (PCA), but we realized we were not able to do so with a mixed dataset. For further study, we could find a different method that would be appropriate for our dataset. Since hierarchical clustering and spectral clustering performed terribly, there may be other unsupervised learning methods that would cluster the dataset better. We could test the the final models on an external dataset to check for generalizability and test more parameters.
 
 ### Team Member Contribution
 
-Bich-Yen Pham: question and background, data preparation and exploration, spectral clustering, KNN, SVM analysis, conclusions
+**Bich-Yen Pham:** question and background, data preparation and exploration, spectral clustering, KNN, SVM analysis SKILL, conclusions
 
-Katherine Yang: question and background, data preparation and exploration, hierarchical clustering, random forest, conclusions
+**Katherine Yang:** question and background, data preparation and exploration, hierarchical clustering, random forest, conclusions
 
 ### AI Assistance
 
-An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help with coding, to troubleshoot errors, to create and format tables and graphs, and to ensure the supervised learning methods were consistent in train/test split and cross-validation.
+An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help with coding, to troubleshoot errors, to create and format tables and graphs, and to ensure the supervised learning methods were consistent. The AI agent helped in implementing Gower's distance to our methods.
 
 ## References
 

@@ -35,17 +35,18 @@ figure { margin: 0.1em 0; }
 
 ## Goal and data
 
-We classify the seven-level `NObeyesdad` outcome from the other 16 predictors in the [UCI obesity dataset](https://doi.org/10.24432/C5H31Z). The 2,111 records have no missing values; class counts range from 272 to 351. Nominal predictors are dummy-coded; ordered `CAEC` and `CALC` use ordered-factor contrasts. A linear kernel tests a straight boundary in the encoded predictors; polynomial and radial kernels allow nonlinear boundaries. UCI reports that 77% of records were synthetically generated, so strong performance may not generalize to independently collected populations.
+To complement the other supervised classifiers, we assess whether SVM margins can distinguish the seven `NObeyesdad` classes in the 2,111-record [UCI obesity dataset](https://doi.org/10.24432/C5H31Z). We exclude `Weight` and `Height` because the response is based on BMI calculated from them, leaving 14 predictors; there are no missing values, and class counts range from 272 to 351. Nominal predictors are dummy-coded and ordered `CAEC` and `CALC` use ordered-factor contrasts. Linear, polynomial, and radial kernels test straight and nonlinear boundaries. Since UCI reports that 77% of records were synthetically generated, performance may not generalize to independently collected populations.
 
 ## Tuning and selection
 
-With seed 43201, reserve a stratified 20% test set, used only once after model selection. Compare 15 settings with the same stratified five folds on the remaining data: linear, polynomial (degrees 2 and 3), and radial kernels. Tune cost `C`, which penalizes margin violations; for radial kernels also tune `gamma`, which controls boundary locality. Polynomial `gamma = 1/p` and `coef0 = 1`, where `p` is the encoded predictor count. Within each fold, center and scale encoded predictors using that fold's training data only. Select the setting with the lowest mean cross-validation misclassification rate and compare it with a majority-class baseline.
+Reuse the seed-43201 stratified 80/20 split from KNN so all supervised models are tested on the same observations. Compare 15 settings with the same stratified five folds on the training data: linear, polynomial (degrees 2 and 3), and radial kernels. Tune cost `C`, which penalizes margin violations; for radial kernels also tune `gamma`, which controls boundary locality. Polynomial `gamma = 1/p` and `coef0 = 1`, where `p` is the encoded predictor count. Within each fold, center and scale encoded predictors using that fold's training data only. Select the setting with the lowest mean cross-validation misclassification rate and compare it with a majority-class baseline.
 
 ```{r}
 #| fig-width: 7.5
 #| fig-height: 3.6
 #| fig-dpi: 130
 library(e1071)
+library(caret)
 library(ggplot2)
 library(knitr)
 
@@ -62,6 +63,9 @@ class_levels <- c(
   "Obesity_Type_III"
 )
 df$NObeyesdad <- factor(df$NObeyesdad, levels = class_levels)
+set.seed(43201)
+train_index <- createDataPartition(df$NObeyesdad, p = 0.80, list = FALSE)
+test_index <- setdiff(seq_len(nrow(df)), train_index)
 stopifnot(!anyNA(df))
 
 nominal <- c(
@@ -73,17 +77,15 @@ df$CAEC <- ordered(df$CAEC, levels = c("no", "Sometimes", "Frequently", "Always"
 df$CALC <- ordered(df$CALC, levels = c("no", "Sometimes", "Frequently", "Always"))
 
 y <- df$NObeyesdad
-predictor_data <- df[, setdiff(names(df), "NObeyesdad"), drop = FALSE]
+predictor_names <- setdiff(
+  names(df),
+  c("NObeyesdad", "Weight", "Height")
+)
+predictor_data <- df[, predictor_names, drop = FALSE]
 X <- model.matrix(~ ., data = predictor_data)[, -1, drop = FALSE]
 p <- ncol(X)
 
 set.seed(43201)
-test_index <- unlist(lapply(class_levels, function(cl) {
-  rows <- which(y == cl)
-  sample(rows, size = floor(0.2 * length(rows)))
-}), use.names = FALSE)
-train_index <- setdiff(seq_along(y), test_index)
-
 fold_id <- integer(length(train_index))
 y_train <- y[train_index]
 for (cl in class_levels) {
@@ -240,4 +242,4 @@ macro_recall <- mean(tp / (tp + fn))
 kable(confusion_short, caption = "Held-out confusion matrix (rows: actual; columns: predicted)")
 ```
 
-The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The one-vs-rest counts show which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
+The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The confusion matrix shows which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.

@@ -28,7 +28,7 @@ Produce a clearly readable analysis report that fits on at most one printed page
 
 - A figure that justifies choosing the final model and a caption that explains what the figure is and why the final model is selected;
 
-- A compact table showing True Negative (TN), False Positive (FP), False Negative (FN), and True Positive (TP);
+- A confusion matrix table;
 
 - A brief description of candidates and CV procedure, the selection, main findings, and limitations;
 
