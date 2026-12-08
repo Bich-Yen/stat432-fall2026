@@ -178,12 +178,10 @@ There is no clear pattern for the other continuous predictors by obesity level b
 
 ```{r}
 #| fig-width: 12
-#| fig-height: 7
+#| fig-height: 8
 # Exploration for categorical variables
-obesity_labels <- c(
-  "Insuf.", "Normal", "Overwt I", "Overwt II",
-  "Obesity I", "Obesity II", "Obesity III"
-)
+obesity_labels <- c("Insuf.", "Normal", "OW I", "OW II",
+                    "Ob. I", "Ob. II", "Ob. III")
 
 make_class_props <- function(variable) {
   proportions <- prop.table(
@@ -194,82 +192,69 @@ make_class_props <- function(variable) {
   proportions
 }
 
-plot_prop_pair <- function(left_props, left_title, right_props, right_title) {
-  old_par <- par(no.readonly = TRUE)
-  layout(
-    matrix(c(1, 2, 3, 4), nrow = 2, byrow = TRUE),
-    heights = c(5, 1.5)
+categorical_plots <- list(
+  list(props = make_class_props("Gender"), title = "Gender by Obesity Level"),
+  list(props = make_class_props("family_history_with_overweight"),
+       title = "Family History by Obesity Level"),
+  list(props = make_class_props("FAVC"), title = "FAVC by Obesity Level"),
+  list(props = make_class_props("CAEC"), title = "CAEC by Obesity Level"),
+  list(props = make_class_props("SMOKE"), title = "SMOKE by Obesity Level"),
+  list(props = make_class_props("SCC"), title = "SCC by Obesity Level"),
+  list(props = make_class_props("CALC"), title = "CALC by Obesity Level"),
+  list(props = make_class_props("MTRANS"), title = "MTRANS by Obesity Level")
+)
+
+old_par <- par(no.readonly = TRUE)
+layout(
+  matrix(
+    c(1, 3, 5, 7, 2, 4, 6, 8, 9, 11, 13, 15, 10, 12, 14, 16),
+    nrow = 4,
+    byrow = TRUE
+  ),
+  heights = c(5, 1.5, 5, 1.5)
+)
+for (i in seq_along(categorical_plots)) {
+  proportions <- categorical_plots[[i]]$props
+  show_axis <- i %in% c(1, 5)
+  par(mar = c(4.5, if (show_axis) 3 else 0.8, 2.5, 0.5))
+  colors <- hcl.colors(ncol(proportions), palette = "Pastel 1")
+  barplot(
+    t(proportions),
+    beside = FALSE,
+    col = colors,
+    ylim = c(0, 1),
+    names.arg = obesity_labels,
+    las = 1,
+    cex.names = 0.7,
+    cex.main = 0.8,
+    main = categorical_plots[[i]]$title,
+    ylab = if (show_axis) "Proportion" else "",
+    yaxt = "n"
   )
-
-  plot_one <- function(proportions, title, show_axis) {
-    par(mar = c(5.5, if (show_axis) 4 else 0.5, 3, 0.5))
-    colors <- hcl.colors(ncol(proportions), palette = "Pastel 1")
-    barplot(
-      t(proportions),
-      beside = FALSE,
-      col = colors,
-      ylim = c(0, 1),
-      names.arg = obesity_labels,
-      cex.lab = 1,
+  if (show_axis) {
+    axis(
+      2,
+      at = seq(0, 1, by = 0.2),
+      labels = paste0(seq(0, 100, by = 20), "%"),
       las = 1,
-      cex.names = 0.9,
-      cex.main = 1,
-      main = title,
-      ylab = if (show_axis) "Proportion" else "",
-      yaxt = "n"
-    )
-    if (show_axis) {
-      axis(
-        2,
-        at = seq(0, 1, by = 0.2),
-        labels = paste0(seq(0, 100, by = 20), "%"),
-        las = 1,
-        cex.axis = 1
-      )
-    }
-  }
-
-  plot_one(left_props, left_title, TRUE)
-  plot_one(right_props, right_title, FALSE)
-
-  plot_legend <- function(proportions) {
-    par(mar = c(0, 0, 0, 0))
-    plot.new()
-    legend(
-      "center",
-      legend = gsub("Public_Transportation", "Public transport",
-                    colnames(proportions)),
-      fill = hcl.colors(ncol(proportions), palette = "Pastel 1"),
-      horiz = FALSE,
-      ncol = 2,
-      bty = "n",
-      cex = 1
+      cex.axis = 0.7
     )
   }
 
-  plot_legend(left_props)
-  plot_legend(right_props)
-  layout(1)
-  par(old_par)
+  par(mar = c(0, 0, 0, 0))
+  plot.new()
+  legend(
+    "center",
+    legend = gsub("Public_Transportation", "Public transport",
+                  colnames(proportions)),
+    fill = colors,
+    ncol = 2,
+    bty = "n",
+    cex = 0.7
+  )
 }
-
-gender_props <- make_class_props("Gender")
-family_props <- make_class_props("family_history_with_overweight")
-FAVC_props <- make_class_props("FAVC")
-CAEC_props <- make_class_props("CAEC")
-SMOKE_props <- make_class_props("SMOKE")
-SCC_props <- make_class_props("SCC")
-CALC_props <- make_class_props("CALC")
-MTRANS_props <- make_class_props("MTRANS")
-
-plot_prop_pair(gender_props, "Gender by Obesity Level",
-               family_props, "Family History by Obesity Level")
-plot_prop_pair(FAVC_props, "FAVC by Obesity Level",
-               CAEC_props, "CAEC by Obesity Level")
-plot_prop_pair(SMOKE_props, "SMOKE by Obesity Level",
-               SCC_props, "SCC by Obesity Level")
-plot_prop_pair(CALC_props, "CALC by Obesity Level",
-               MTRANS_props, "MTRANS by Obesity Level")
+layout(1)
+par(old_par)
 ```
 
 There is a clear imbalance of responses for the categorical predictors. For the gender chart, the proportion of males appears to seems to increase as obesity level increases (from insufficient weight to obesity type III), but the gender ratio flips between obesity type II and obesity type III. For the family history chart, there appears to be positive trend; the proportion of people with a family history of overweightness increases the obesity level increases. For the CAEC chart, the proportion of people who sometimes consume food between meals increases as the obesity level increases. The remaining variables do not seem to have a clear pattern.
@@ -319,8 +304,11 @@ cluster20 <- cutree(h_cluster3, k = 20)
 For a dataset that consists of continuous and categorical predictors, Gower's distance was used for spectral clustering. Gower's distance measures how similar two observations are when there is a mixed dataset (Agar, 2024).
 
 ```{r}
+#| fig-width: 10
+#| fig-height: 4
 library(SpectralClMixed)
 library(GGally)
+library(patchwork)
 set.seed(42301)
 
 # Find the best number of cluster (k)
@@ -336,8 +324,6 @@ comparison <- data.frame(
   bt_wt_ss = NA_real_,
   smallest_cluster = NA_integer_
 )
-cluster_cols <- paste("Cluster", seq_len(max(k_vals)))
-comparison[cluster_cols] <- 0L
 
 for (i in seq_along(k_vals)){
   k <- k_vals[i]
@@ -352,50 +338,70 @@ for (i in seq_along(k_vals)){
   comparison$category_wt[i] <- as.numeric(spectral.fits[[i]]$"cat_wt")
   comparison$bt_wt_ss[i] <- as.numeric(spectral.fits[[i]]$"bt/wt_ss")
   comparison$smallest_cluster[i] <- min(cluster_sizes)
-  comparison[i, paste0("Cluster ", seq_len(k))] <- as.integer(cluster_sizes)
 }
 
-comparison
+comparison_report <- comparison
+comparison_report$avg_silhouette <- sprintf("%.3f", comparison$avg_silhouette)
+comparison_report$category_wt <- format(
+  comparison$category_wt,
+  scientific = TRUE,
+  digits = 2,
+  trim = TRUE
+)
+comparison_report$bt_wt_ss <- sprintf("%.3f", comparison$bt_wt_ss)
+names(comparison_report) <- c(
+  "k", "Average silhouette", "Category weight",
+  "Between/within SS", "Smallest cluster"
+)
+knitr::kable(
+  comparison_report,
+  row.names = FALSE,
+  caption = "Spectral clustering diagnostics by number of clusters"
+)
 
-# Parallel-coordinate plot for k = 2
-cols <- 1:10
-parallel_data <- X[, cols, drop = FALSE] # copies columns from X
+# Replace the crowded family-history axis with the unused MTRANS predictor.
+plot_vars <- c(
+  names(X)[1:4],
+  names(X)[6:10],
+  "MTRANS"
+)
+parallel_data <- X[, plot_vars, drop = FALSE]
 
 # Convert factors to numeric codes for plotting only
 parallel_data[] <- lapply(parallel_data, function(x){
   if (is.factor(x)) as.numeric(x) else x
 })
 
+# Parallel-coordinate plots for k = 2 and k = 10
 spectral.fit_k2 <- spectral.fits[[which(k_vals == 2)]]
-parallel_data$Cluster <- factor(spectral.fit_k2$cluster) # adds fitted cluster assignment for each observation
-
-ggparcoord(
+parallel_data$Cluster <- factor(spectral.fit_k2$cluster)
+plot_k2 <- ggparcoord(
   data = parallel_data,
-  columns = seq_along(cols), # use predictor columns
-  groupColumn = "Cluster", # colors obsrvations by cluster
-  scale = "uniminmax", # rescales each predictor to same 0-1 plotting range
-  alphaLines = 0.15, # makes lines transparent to reduce overplotting
+  columns = seq_along(plot_vars),
+  groupColumn = "Cluster",
+  scale = "uniminmax",
+  alphaLines = 0.15,
   title = "Parallel-Coordinate Plot for k = 2"
 ) +
   guides(color = guide_legend(
     override.aes = list(linewidth = 2, alpha = 1)
   ))
 
-# Parallel-coordinate plot for k = 10
 spectral.fit_k10 <- spectral.fits[[which(k_vals == 10)]]
 parallel_data$Cluster <- factor(spectral.fit_k10$cluster)
-
-ggparcoord(
+plot_k10 <- ggparcoord(
   data = parallel_data,
-  columns = seq_along(cols), 
-  groupColumn = "Cluster", 
-  scale = "uniminmax", 
+  columns = seq_along(plot_vars),
+  groupColumn = "Cluster",
+  scale = "uniminmax",
   alphaLines = 0.15,
   title = "Parallel-Coordinate Plot for k = 10"
 ) +
   guides(color = guide_legend(
     override.aes = list(linewidth = 2, alpha = 1)
   ))
+
+plot_k2 + plot_k10
 ```
 
 When increasing `k`, it is difficult to tell if there are distinguished clusters because the lines overlap a lot in the parallel-coordinate plots. $k = 2$ has the highest average silhouette of about 0.077. An average silhouette score near 0 indicates that the observations are close to the boundaries of their cluster and another cluster or that clusters are overlapping, which can be observed from the parallel-coordinate plots (Carrascosa, 2025). From $k = 2$ to $k = 20$, the average silhouette values are either negative or close to 0. Negative average silhouette scores suggest that the observations are closer to another cluster than their assigned cluster, on average.
@@ -590,7 +596,16 @@ cm <- table(Actual = test_data$NObeyesdad, Predicted = test_pred)
 accuracy <- mean(test_pred == test_data$NObeyesdad)
 macro_sensitivity <- mean(diag(cm) / rowSums(cm)) # how well the model finds each class
 
-cm
+cm_short <- cm
+short_class_labels <- c(
+  "Insuf.", "Normal", "OW I", "OW II", "Ob. I", "Ob. II", "Ob. III"
+)
+dimnames(cm_short) <- list(Actual = short_class_labels,
+                           Predicted = short_class_labels)
+knitr::kable(
+  cm_short,
+  caption = "Held-out KNN confusion matrix (rows: actual; columns: predicted)"
+)
 test_cv <- 1 - accuracy
 ```
 
@@ -732,15 +747,18 @@ final_accuracy <- mean(final_labels == test_y)
 
 final_accuracy
 
-table(
-  Actual = test_y,
-  Predicted = final_labels
+rf_confusion <- table(Actual = test_y, Predicted = final_labels)
+dimnames(rf_confusion) <- list(
+  Actual = short_class_labels,
+  Predicted = short_class_labels
+)
+knitr::kable(
+  rf_confusion,
+  caption = "Held-out Random Forest confusion matrix (rows: actual; columns: predicted)"
 )
 
 # Variable importance
 importance_values <- final_fit$VarImp
-
-str(importance_values)
 
 importance_table <- data.frame(
   Variable = names(train_x),
@@ -945,11 +963,10 @@ test_majority_class <- names(which.max(table(y[train_index])))
 baseline_test_accuracy <- mean(test_truth == test_majority_class)
 confusion <- table(Actual = test_truth, Predicted = test_pred)
 confusion_short <- confusion
-rownames(confusion_short) <- c("Insufficient", "Normal", "Overweight I",
-                               "Overweight II", "Obesity I", "Obesity II",
-                               "Obesity III")
-colnames(confusion_short) <- c("Insuf.", "Normal", "OW I", "OW II",
-                               "Ob. I", "Ob. II", "Ob. III")
+dimnames(confusion_short) <- list(
+  Actual = short_class_labels,
+  Predicted = short_class_labels
+)
 
 tp <- diag(confusion)
 fn <- rowSums(confusion) - tp
@@ -961,7 +978,10 @@ rownames(ovr) <- NULL
 test_accuracy <- mean(test_pred == test_truth)
 macro_recall <- mean(tp / (tp + fn))
 
-kable(confusion_short, caption = "Held-out confusion matrix (rows: actual; columns: predicted)")
+knitr::kable(
+  confusion_short,
+  caption = "Held-out SVM confusion matrix (rows: actual; columns: predicted)"
+)
 ```
 
 The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The confusion matrix shows which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
