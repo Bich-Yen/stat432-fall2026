@@ -15,8 +15,8 @@ format:
     code-summary: "Show the workflow"
 
 execute:
-  warning: false
-  message: false
+  warning: FALSE
+  message: FALSE
 
 project:
   execute-dir: project
@@ -1035,6 +1035,7 @@ metrics <- do.call(rbind, lapply(names(predictions), function(model) {
 
   data.frame(
     Model = model,
+    Accuracy = mean(pred == test_truth_shared),
     Sensitivity = mean(tp / (tp + fn)),
     Specificity = mean(tn / (tn + fp))
   )
@@ -1132,13 +1133,22 @@ plot_metric <- function(values, title) {
 plot_metric(metrics$Sensitivity, "Macro sensitivity")
 plot_metric(metrics$Specificity, "Macro specificity")
 par(old_par)
+
+knitr::kable(
+  data.frame(
+    Model = gsub("_", " ", metrics$Model),
+    `Test accuracy` = sprintf("%.3f", metrics$Accuracy)
+  ),
+  caption = "Held-out test accuracy by final supervised model",
+  row.names = FALSE
+)
 ```
 
 The final models for KNN, Random Forest, and SVM have higher specificity for obesity II and III and fairly good specificity for predicting insufficient weight and obesity type I. Since the authors generated a lot of responses for all other labels besides normal, the generated records could have more consistent patterns. Their performance worsens for normal weight, overweight I, and overweight II. Because these three obesity labels are neighbors, the lifestyle variables may not be able to distinguish among them. They predictors could be overlapping each other, which makes their boundaries harder to define.
 
 In terms of specificity, the three models did extremely well for all of the obesity levels. Specificity is calculated based on how well the models correctly identify class labels NOT labeled for its intended class. The six groups provide many negative cases, and the models had relatively low false positives.
 
-All three supervised models performed similarly for overall sensitivity and specificity. If we ranked the models, SVM did the worst, followed by KNN, and Random Forest did the best but not by much. The overall specificity is higher than the overall sensitivity because there were more negative cases than positive ones. A few false negatives could drastically lower the sensitivity.
+All three supervised models performed similarly for overall sensitivity, overall specificity, and test accruacy. If we ranked the models, SVM did the worst, followed by KNN, and Random Forest did the best but not by much. The overall specificity is higher than the overall sensitivity because there were more negative cases than positive ones. A few false negatives could drastically lower the sensitivity.
 
 ## Analysis SKILL
 
