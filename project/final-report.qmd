@@ -128,6 +128,7 @@ df$NObeyesdad <- ordered(
   )
 
 X <- df[, -ncol(df)] # removes last column of df (response)
+X <- X[, !names(X) %in% c("Weight", "Height")] # removes height and weight
 
 # Exploration for continuous variables
 # Obesity level distribution
@@ -289,15 +290,92 @@ plot(h_cluster3, labels = FALSE,
      xlab = "Individuals",
      ylab = "Gower Distance")
 
-# Compare numbers of clusters from average linkage
-cluster2 <- cutree(h_cluster3, k = 2)
-cluster3 <- cutree(h_cluster3, k = 3)
-cluster4 <- cutree(h_cluster3, k = 4)
-cluster5 <- cutree(h_cluster3, k = 5)
-cluster10 <- cutree(h_cluster3, k = 10)
-cluster15 <- cutree(h_cluster3, k = 15)
-cluster20 <- cutree(h_cluster3, k = 20)
+k_values <- 2:6
+
+silhouette_results <- data.frame()
+
+methods <- list(
+  Complete = h_cluster,
+  Single = h_cluster2,
+  Average = h_cluster3
+)
+
+for (method_name in names(methods)) {
+
+  hc <- methods[[method_name]]
+
+  for (k in k_values) {
+
+    clusters <- cutree(hc, k = k)
+
+    sil <- silhouette(clusters, gower_distance)
+
+    avg_sil <- mean(sil[, 3])
+
+    silhouette_results <- rbind(
+      silhouette_results,
+      data.frame(
+        Method = method_name,
+        Clusters = k,
+        Average_Silhouette = avg_sil
+      )
+    )
+  }
+}
+
+# Display results, highest silhouette first
+silhouette_results[
+  order(-silhouette_results$Average_Silhouette), 
+]
+library(ggplot2)
+ggplot(silhouette_results,
+       aes(x = Clusters,
+           y = Average_Silhouette,
+           color = Method,
+           group = Method)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = 2:6) +
+  labs(
+    title = "Silhouette Comparison Across Linkage Methods",
+    subtitle = "Without Weight and Height",
+    x = "Number of Clusters",
+    y = "Average Silhouette Width",
+    color = "Linkage Method"
+  ) +
+  theme_minimal()
+
+cluster_sizes <- data.frame()
+
+for (method_name in names(methods)) {
+
+  hc <- methods[[method_name]]
+
+  for (k in 2:6) {
+
+    clusters <- cutree(hc, k = k)
+
+    sizes <- as.numeric(table(clusters))
+
+    cluster_sizes <- rbind(
+      cluster_sizes,
+      data.frame(
+        Method = method_name,
+        Clusters = k,
+        Cluster_Sizes = paste(sizes, collapse = ", ")
+      )
+    )
+  }
+}
+
+knitr::kable(cluster_sizes)
 ```
+
+Average linkage achieved the highest average silhouette score of approximately 0.474 at (k=2). However, the resulting clusters were extremely imbalanced, containing 2,110 and 1 observations. Single linkage showed a similar pattern, with a highest silhouette score of approximately 0.426 at (k=2), but also produced highly imbalanced clusters.
+
+Complete linkage produced more balanced cluster sizes compared to the other methods. At (k=2), the clusters contained 2,052 and 59 observations. However, its highest silhouette score was only approximately 0.310, suggesting relatively weak separation between clusters.
+
+Overall, although average linkage achieved the highest silhouette score, its extremely imbalanced cluster sizes make the results difficult to interpret meaningfully. Complete linkage produced more balanced groups, but the relatively low silhouette scores suggest that these clusters were not strongly separated. Therefore, hierarchical clustering did not provide strong evidence of distinct natural groupings within the lifestyle characteristics of the dataset.
 
 ### Spectral Clustering
 
@@ -412,7 +490,7 @@ Overall, $k = 2$ may seem like the best number of clusters, but the evidence is 
 
 ## Supervised Learning
 
-To keep the supervised learning methods consistent, the models used the same seed, train/test split (80/20), and mean 5-fold cross validation.
+To keep the supervised learning methods consistent, the models used the same seed, train/test split (80/20) with the same indices, and mean 5-fold cross validation.
 
 ### KNN
 
@@ -555,7 +633,7 @@ best_indices <- unlist(lapply(unique(grid$distance), function(d) {
 }))
 
 best_by_distance <- grid[best_indices, ]
-lowest_cv_error <- best_by_distance$"cv_error"[3]
+lowest_cv_error <- min(best_by_distance$"cv_error")
 best_by_distance
 
 # Choose best model and evaluate it
@@ -593,7 +671,7 @@ test_pred <- factor(test_pred, levels = levels(test_data$NObeyesdad))
 knn_test_pred <- test_pred
 cm <- table(Actual = test_data$NObeyesdad, Predicted = test_pred)
 
-accuracy <- mean(test_pred == test_data$NObeyesdad)
+knn_accuracy <- mean(test_pred == test_data$NObeyesdad)
 macro_sensitivity <- mean(diag(cm) / rowSums(cm)) # how well the model finds each class
 
 cm_short <- cm
@@ -606,12 +684,12 @@ knitr::kable(
   cm_short,
   caption = "Held-out KNN confusion matrix (rows: actual; columns: predicted)"
 )
-test_cv <- 1 - accuracy
+test_cv <- 1 - knn_accuracy
 ```
 
-KNN was tuned by $k$, distance, and kernel type with mean 5-fold cross validation. The table above lists the best model for each distance type. Based on the misclassification rate alone, it appears that the KNN model with $k = 7$, Gower's distance, and a triangular kernel is best candidate model due to its lowest misclassification rate of `r round(lowest_cv_error, digits = 4) * 100`%.
+KNN was tuned by $k$, distance, and kernel type with mean 5-fold cross validation. The table above lists the best model for each distance type. Based on the misclassification rate alone, it appears that the KNN model with $k = 7$, Manhattan distance, and a biweight kernel is best candidate model due to its lowest misclassification rate of `r round(lowest_cv_error, digits = 4) * 100`%. We expected the model with Gower's distance perform the best since Gower's distance considers mixed datasets. However, the `kknn` function did not have an argument for Gower's distance, so a custom Gower's distance KNN function was built instead. In addition, the custom Gower function had equal weights for the predictors whereas the models with Manhattan and Euclidean had different weights.
 
-The candidate KNN models with Manhattan distance and Gower's distance have the same number of clusters; the candidate KNN model with Euclidean distance has two fewer clusters. "Larger neighborhoods average more noise, making the fitted function more stable. They also reach farther from the target, which can hide local features of the sine curve. Smaller neighborhoods retain those features but are more sensitive to the noise." (Zhu, 2026).
+The candidate KNN models with Manhattan distance and Gower's distance have the same number of clusters; the candidate KNN model with Euclidean distance has two fewer clusters. "Larger neighborhoods average more noise, making the fitted function more stable. They also reach farther from the target, which can hide local features... Smaller neighborhoods retain those features but are more sensitive to the noise." (Zhu, 2026).
 
 The best settings for KNN were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4) * 100`%. This is a somewhat low test error, but it is not lower than 10%. This suggests that the final model can make decent predictions around `r round(accuracy, digits = 4) * 100`% of the time. However, it would be difficult to generalize this model because a large majority of the data was synthetically generated.
 
@@ -677,8 +755,6 @@ for (i in seq_along(mtry_values)) {
       
       cv_valid_x <- train_x[folds == k, , drop = FALSE]
       cv_valid_y <- train_y[folds == k]
-      
-      set.seed(432 + k)
       
       # Random forest
       fit_cv <- RLT::RLT(
@@ -748,10 +824,7 @@ final_accuracy <- mean(final_labels == test_y)
 final_accuracy
 
 rf_confusion <- table(Actual = test_y, Predicted = final_labels)
-dimnames(rf_confusion) <- list(
-  Actual = short_class_labels,
-  Predicted = short_class_labels
-)
+
 knitr::kable(
   rf_confusion,
   caption = "Held-out Random Forest confusion matrix (rows: actual; columns: predicted)"
@@ -771,6 +844,12 @@ importance_table <- importance_table[
 
 knitr::kable(importance_table, digits = 4)
 ```
+
+The Random Forest model achieved an overall test accuracy of approximately 82.7%. During five-fold cross-validation, the best-performing configuration used an mtry value of 8 and an nmin value of 5. This means that the model randomly considered 8 of the 14 available predictors at each split. This introduces more variation between the individual decision trees and helps reduce their correlation, and by encouraging the trees to make (somewhat) different decisions, Random Forest can combine their predictions to produce a more reliable overall classification (this does not guarantee every tree is different, but it helps increase diversity within Random Forest). This allowed the trees to consider different combinations of predictors when making decisions.
+
+Gender and Age were the most important predictors, followed by alcohol consumption, vegetable consumption frequency, and family_history_of_overweight. The model performed particularly well when predicting Obesity Type II and Obesity Type III, but had more difficulty distinguishing between Normal Weight and Overweight Level II.
+
+Overall, these results suggest that demographic and lifestyle characteristics can still provide useful information for predicting obesity classifications without relying on body measurements (height and weight). However, the variation in performance across categories indicates that some obesity levels are more difficult to distinguish than others
 
 ### SVM
 
@@ -975,7 +1054,7 @@ tn <- sum(confusion) - tp - fn - fp
 ovr <- data.frame(Class = class_levels, TN = tn, FP = fp, FN = fn, TP = tp)
 rownames(ovr) <- NULL
 
-test_accuracy <- mean(test_pred == test_truth)
+svm_accuracy <- mean(test_pred == test_truth)
 macro_recall <- mean(tp / (tp + fn))
 
 knitr::kable(
