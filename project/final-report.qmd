@@ -845,7 +845,7 @@ importance_table <- importance_table[
 knitr::kable(importance_table, digits = 4)
 ```
 
-The Random Forest model achieved an overall test accuracy of approximately 82.7%. During five-fold cross-validation, the best-performing configuration used an mtry value of 8 and an nmin value of 5. This means that the model randomly considered 8 of the 14 available predictors at each split. This introduces more variation between the individual decision trees and helps reduce their correlation, and by encouraging the trees to make (somewhat) different decisions, Random Forest can combine their predictions to produce a more reliable overall classification (this does not guarantee every tree is different, but it helps increase diversity within Random Forest). This allowed the trees to consider different combinations of predictors when making decisions.
+The Random Forest model achieved an overall test accuracy of approximately `r round(final_accuracy, digits = 3)`. During five-fold cross-validation, the best-performing configuration used an mtry value of 8 and an nmin value of 5. This means that the model randomly considered 8 of the 14 available predictors at each split. This introduces more variation between the individual decision trees and helps reduce their correlation, and by encouraging the trees to make (somewhat) different decisions, Random Forest can combine their predictions to produce a more reliable overall classification (this does not guarantee every tree is different, but it helps increase diversity within Random Forest). This allowed the trees to consider different combinations of predictors when making decisions.
 
 Gender and Age were the most important predictors, followed by alcohol consumption, vegetable consumption frequency, and family_history_of_overweight. The model performed particularly well when predicting Obesity Type II and Obesity Type III, but had more difficulty distinguishing between Normal Weight and Overweight Level II.
 
@@ -1065,7 +1065,57 @@ knitr::kable(
 
 The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The confusion matrix shows which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
 
-### Comparisons
+### Majority-Class Baseline Comparison
+
+```{r}
+library(ggplot2)
+
+# Majority-class baseline accuracy
+majority_baseline <- max(prop.table(table(test_y)))
+
+accuracy_data <- data.frame(
+  Model = c("KNN", "Random Forest", "SVM"),
+  Accuracy = c(knn_accuracy, final_accuracy, svm_accuracy)
+)
+
+ggplot(accuracy_data, aes(x = Model, y = Accuracy)) +
+  geom_hline(
+    yintercept = majority_baseline,
+    linetype = "dashed",
+    color = "lightgreen",
+    linewidth = 1
+  ) +
+  geom_col(fill = "pink", width = 0.6) +
+  geom_text(
+    aes(label = scales::percent(Accuracy, accuracy = 0.1)),
+    vjust = -0.5,
+    size = 4
+  ) +
+  annotate(
+    "text",
+    x = 1.5,
+    y = majority_baseline,
+    label = paste(
+      "Majority baseline:",
+      scales::percent(majority_baseline, accuracy = 0.1)
+    ),
+    vjust = -0.7,
+    color = "red",
+    size = 3.5
+  ) +
+  scale_y_continuous(
+    limits = c(0, 1),
+    labels = scales::percent
+  ) +
+  labs(
+    title = "Classification Accuracy Compared to Majority Baseline",
+    x = "Model",
+    y = "Test Accuracy"
+  ) +
+  theme_minimal()
+```
+
+### Sensitivity and Specificity Comparisons
 
 ```{r}
 test_truth_shared <- factor(test_data$NObeyesdad)
@@ -1183,15 +1233,6 @@ plot_metric <- function(values, title) {
 plot_metric(metrics$Sensitivity, "Macro sensitivity")
 plot_metric(metrics$Specificity, "Macro specificity")
 par(old_par)
-
-knitr::kable(
-  data.frame(
-    Model = gsub("_", " ", metrics$Model),
-    `Test accuracy` = sprintf("%.3f", metrics$Accuracy)
-  ),
-  caption = "Held-out test accuracy by final supervised model",
-  row.names = FALSE
-)
 ```
 
 The final models for KNN, Random Forest, and SVM have higher specificity for obesity II and III and fairly good specificity for predicting insufficient weight and obesity type I. Since the authors generated a lot of responses for all other labels besides normal, the generated records could have more consistent patterns. Their performance worsens for normal weight, overweight I, and overweight II. Because these three obesity labels are neighbors, the lifestyle variables may not be able to distinguish among them. They predictors could be overlapping each other, which makes their boundaries harder to define.
