@@ -377,7 +377,7 @@ Overall, although single linkage achieved the highest silhouette score, its extr
 
 ### Spectral Clustering
 
-For a dataset that consists of continuous and categorical predictors, Gower's distance was used for spectral clustering. Gower's distance measures how similar two observations are when there is a mixed dataset (Agar, 2024).
+For a dataset that consists of continuous and categorical predictors, Gower's distance was used to calculate average silhouette. It measures how similar two observations are when there is a mixed dataset (Agar, 2024).
 
 ```{r}
 #| fig-width: 10
@@ -709,7 +709,6 @@ The best settings for KNN were used on a testing dataset. Its misclassification 
 ### Random Forest
 
 ```{r}
-library(randomForest)
 library(RLT)
 set.seed(43201)
 
