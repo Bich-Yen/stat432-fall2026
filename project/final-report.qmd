@@ -383,7 +383,7 @@ For a dataset that consists of continuous and categorical predictors, Gower's di
 
 ```{r}
 #| fig-width: 10
-#| fig-height: 4
+#| fig-height: 5
 library(SpectralClMixed)
 library(GGally)
 library(patchwork)
@@ -463,7 +463,10 @@ plot_k2 <- ggparcoord(
 ) +
   guides(color = guide_legend(
     override.aes = list(linewidth = 2, alpha = 1)
-  ))
+  )) +
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1)
+  )
 
 spectral.fit_k10 <- spectral.fits[[which(k_vals == 10)]]
 parallel_data$Cluster <- factor(spectral.fit_k10$cluster)
@@ -477,7 +480,10 @@ plot_k10 <- ggparcoord(
 ) +
   guides(color = guide_legend(
     override.aes = list(linewidth = 2, alpha = 1)
-  ))
+  )) +
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1)
+  )
 
 plot_k2 + plot_k10
 ```
@@ -691,7 +697,7 @@ KNN was tuned by $k$, distance, and kernel type with mean 5-fold cross validatio
 
 The candidate KNN models with Manhattan distance and Gower's distance have the same number of clusters; the candidate KNN model with Euclidean distance has two fewer clusters. "Larger neighborhoods average more noise, making the fitted function more stable. They also reach farther from the target, which can hide local features... Smaller neighborhoods retain those features but are more sensitive to the noise." (Zhu, 2026).
 
-The best settings for KNN were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4) * 100`%. This is a somewhat low test error, but it is not lower than 10%. This suggests that the final model can make decent predictions around `r round(accuracy, digits = 4) * 100`% of the time. However, it would be difficult to generalize this model because a large majority of the data was synthetically generated.
+The best settings for KNN were used on a testing dataset. Its misclassification rate is `r round(test_cv, digits = 4) * 100`%. This is a somewhat low test error, but it is not lower than 10%. This suggests that the final model can make decent predictions around `r round(knn_accuracy, digits = 4) * 100`% of the time. However, it would be difficult to generalize this model because a large majority of the data was synthetically generated.
 
 ### Random Forest
 
@@ -1063,7 +1069,7 @@ knitr::kable(
 )
 ```
 
-The selected model's held-out accuracy is **`r sprintf("%.3f", test_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The confusion matrix shows which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
+The selected model's held-out accuracy is **`r sprintf("%.3f", svm_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The confusion matrix shows which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
 
 ### Majority-Class Baseline Comparison
 
@@ -1114,6 +1120,8 @@ ggplot(accuracy_data, aes(x = Model, y = Accuracy)) +
   ) +
   theme_minimal()
 ```
+
+All three models have a better predictive performance compared to the majority-class baseline. With a higher accuracy for the three models, this meant that that there were meaningful predictors in the dataset, such as age and gender. The authors synthetically generated 77% of the data to make the obesity classes more balanced, which makes the majority class a weak guess. The models' high accuracy could stem from potentially correlated predictors or the synthetic data having a hidden pattern.
 
 ### Sensitivity and Specificity Comparisons
 
@@ -1277,9 +1285,9 @@ We initially wanted to try dimensional reduction with principal component analys
 
 ### Team Member Contribution
 
-**Bich-Yen Pham:** question and background, data preparation and exploration, spectral clustering, KNN, SVM analysis SKILL, conclusions
+**Bich-Yen Pham:** question and background, data preparation and exploration, spectral clustering, KNN, SVM (AI Agent), Analysis SKILL, majority-class baseline, sensitivity and specificity comparisons, conclusions
 
-**Katherine Yang:** question and background, data preparation and exploration, hierarchical clustering, random forest, conclusions
+**Katherine Yang:** question and background, data preparation and exploration, hierarchical clustering, random forest, majority-class baseline, conclusions
 
 ### AI Assistance
 
