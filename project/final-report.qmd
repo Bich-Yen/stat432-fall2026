@@ -18,8 +18,6 @@ execute:
   warning: FALSE
   message: FALSE
 
-project:
-  execute-dir: project
 ---
 
 # Obesity Levels Based on Eating Habits and Physical Condition
@@ -38,7 +36,7 @@ Katherine Yang (NetID: kyang53, GitHub: katherinesophieyang)
 
 **Data Source:** Dataset for estimation of obesity levels based on eating habits and physical condition in individuals from Colombia, Peru and Mexico (Mendoza-Palechor, F., & Hoz-Manotas, A., 2019).
 
-There are 2111 observations and 17 attributes/variables, with them relating to eating habits and physical activity. The responses were collected from an anonyous online web survey, which was accessible for 30 days. Once all the data were collected and labeled, a new variable was created to classify obesity levels.
+There are 2111 observations and 17 attributes/variables, with them relating to eating habits and physical activity. The responses were collected from an anonymous online web survey, which was accessible for 30 days. Once all the data were collected and labeled, a new variable was created to classify obesity levels.
 
 - **Eating habits: ​**
 
@@ -66,9 +64,9 @@ There are 2111 observations and 17 attributes/variables, with them relating to e
 
 - **Others:** Gender, Age, Height, Weight​, Family History of Overweight
 
-- **Class:** Insufficient Weight, Normal Weight, Overweight Level I, Overweight Level II, Obesity Type I, Obesity Type II and Obesity Type II​
+- **Class:** Insufficient Weight, Normal Weight, Overweight Level I, Overweight Level II, Obesity Type I, Obesity Type II and Obesity Type III​
 
-The obesity classes were created by calculating the mass body index
+The obesity classes were created by calculating the body mass index (BMI)
 
 $$Body \, Mass \, Index\, = \frac{Weight}{Height \cdot Height}$$
 
@@ -101,6 +99,8 @@ The authors original data of 485 records were unbalanced, with most observations
 - 4\. Which factors contribute the most to distinguishing obesity categories?​
 
 ## Data Preparation and Exploration
+
+Since BMI contains `Weight` and `Height`, we remove these two predictors from analysis.
 
 ```{r}
 # Data preparation
@@ -173,7 +173,7 @@ for (i in seq_along(continuous_vars)) {
 }
 ```
 
-There are many outliers for the age distribution by obesity level box plot, but we decided to keep the observations. Since most of the outliers are older people, removing them would not be representative of the population. The distribution for the obesity levels are balanced because of the authors' prepossessing, so no further balancing was needed.
+There are many outliers for the age distribution by obesity level box plot, but we decided to keep the observations. Since most of the outliers are older people, removing them would not be representative of the population. The distribution for the obesity levels are balanced because of the authors' preprocessing, so no further balancing was needed.
 
 There is no clear pattern for the other continuous predictors by obesity level box plots, except for FAF by obesity level. As the median physical activity frequency increase, the obesity class label decreases (from obesity type III to insufficient weight).
 
@@ -266,6 +266,7 @@ There is a clear imbalance of responses for the categorical predictors. For the 
 
 ```{r}
 library(cluster)
+set.seed(43201)
 gower_distance <- daisy(X, metric = "gower")
 
 h_cluster <- hclust(gower_distance, method = "complete")
@@ -371,11 +372,9 @@ for (method_name in names(methods)) {
 knitr::kable(cluster_sizes)
 ```
 
-Average linkage achieved the highest average silhouette score of approximately `r round(max(silhouette_results$Average_Silhouette), digits = 4)` at (k=2). However, the resulting clusters were extremely imbalanced, containing 2,110 and 1 observations. Single linkage showed a similar pattern, with a highest silhouette score of approximately 0.426 at (k=2), but also produced highly imbalanced clusters.
+Single linkage achieved the highest average silhouette score of approximately `r round(max(silhouette_results$Average_Silhouette), digits = 2)` at (k=2). However, the resulting clusters were extremely imbalanced, with some clusters having just one observation. Average linkage showed a similar pattern, with a highest silhouette score of approximately 0.43 at (k=2), but also produced highly imbalanced clusters in a similar manner to single linkage. Complete linkage produced more balanced cluster sizes compared to the other methods. However, its highest silhouette score was only approximately 0.35, suggesting relatively weak separation between clusters.
 
-Complete linkage produced more balanced cluster sizes compared to the other methods. At (k=2), the clusters contained 2,052 and 59 observations. However, its highest silhouette score was only approximately 0.310, suggesting relatively weak separation between clusters.
-
-Overall, although average linkage achieved the highest silhouette score, its extremely imbalanced cluster sizes make the results difficult to interpret meaningfully. Complete linkage produced more balanced groups, but the relatively low silhouette scores suggest that these clusters were not strongly separated. Therefore, hierarchical clustering did not provide strong evidence of distinct natural groupings within the lifestyle characteristics of the dataset.
+Overall, although single linkage achieved the highest silhouette score, its extremely imbalanced cluster sizes make the results difficult to interpret meaningfully. Complete linkage produced more balanced groups, but the relatively low silhouette scores suggest that these clusters were not strongly separated. Therefore, hierarchical clustering did not provide strong evidence of distinct natural groupings within the lifestyle characteristics of the dataset.
 
 ### Spectral Clustering
 
@@ -488,9 +487,9 @@ plot_k10 <- ggparcoord(
 plot_k2 + plot_k10
 ```
 
-When increasing `k`, it is difficult to tell if there are distinguished clusters because the lines overlap a lot in the parallel-coordinate plots. $k = 2$ has the highest average silhouette of about `r as.numeric(max(comparison_report$'Average silhouette'))`. An average silhouette score near 0 indicates that the observations are close to the boundaries of their cluster and another cluster or that clusters are overlapping, which can be observed from the parallel-coordinate plots (Carrascosa, 2025). From $k = 2$ to $k = 20$, the average silhouette values are either negative or close to 0. Negative average silhouette scores suggest that the observations are closer to another cluster than their assigned cluster, on average.
+When increasing `k`, it is difficult to tell if there are distinguished clusters because the lines overlap a lot in the parallel-coordinate plots. $k = 2$ has the highest average silhouette of about `r round(max(comparison$avg_silhouette), digits = 4)`. An average silhouette score near 0 indicates that the observations are close to the boundaries of their cluster and another cluster or that clusters are overlapping, which can be observed from the parallel-coordinate plots (Carrascosa, 2025). From $k = 2$ to $k = 20$, the average silhouette values are either negative or close to 0. Negative average silhouette scores suggest that the observations are closer to another cluster than their assigned cluster, on average.
 
-As $k$ increases, the bt_wt_ss value (ratio of between-cluster sum of squares to within-cluster sum of squares) increases until $k = 8$ and decreases afterwards. $k = 8$ has the highest bt_wt_ss value of `r as.numeric(max(comparison_report$'Between/within SS'))`, which would indicate that the clusters are farther apart from one another compared to the observations within their assigned cluster. However, the low negative average silhouette score means there is weak separation, and the observations are closer to another cluster than their own.
+As $k$ increases, the bt_wt_ss value (ratio of between-cluster sum of squares to within-cluster sum of squares) increases until $k = 8$ and decreases afterwards. $k = 8$ has the highest bt_wt_ss value of `r round(max(comparison$bt_wt_ss), digits = 4)`, which would indicate that the clusters are farther apart from one another compared to the observations within their assigned cluster. However, the low negative average silhouette score means there is weak separation, and the observations are closer to another cluster than their own.
 
 Overall, $k = 2$ may seem like the best number of clusters, but the evidence is weak. The parallel-coordinate plot for $k = 2$ is further evidence of overlapping clusters. For $k = 10$, the parallel-coordinate plot has so many overlapping colors to the point where the clusters are not easily identifiable. None of the $k$ values have strong evidence of separated clusters.
 
@@ -517,8 +516,7 @@ train_rows <- createDataPartition(y = df$NObeyesdad, p = 0.80, list = FALSE)
 train_data <- df[train_rows, ]
 test_data  <- df[-train_rows, ]
 
-# This creates stratified folds in train_data only.
-# Reuse this same fold_id for the other models if you want identical folds.
+# Create stratified folds once so all supervised models use the same assignments.
 fold_id <- integer(nrow(train_data))
 for (cl in levels(train_data$NObeyesdad)) {
   rows <- which(train_data$NObeyesdad == cl)
@@ -737,18 +735,6 @@ train_y <- train_data$NObeyesdad
 test_x <- test_data[, predictor_names, drop = FALSE]
 test_y <- test_data$NObeyesdad
 
-# CV folds
-set.seed(43201)
-
-folds <- integer(nrow(train_data))
-
-for (class_name in levels(train_y)) {
-  idx <- which(train_y == class_name)
-  
-  folds[idx] <- sample(
-    rep(1:5, length.out = length(idx))
-  )
-}
 mtry_values <- c(4, 8, 12, 14)
 nmin_values <- c(5, 10, 20, 30)
 
@@ -766,11 +752,11 @@ for (i in seq_along(mtry_values)) {
     for (k in 1:5) {
       
       # Split training and validation
-      cv_train_x <- train_x[folds != k, , drop = FALSE]
-      cv_train_y <- train_y[folds != k]
+      cv_train_x <- train_x[fold_id != k, , drop = FALSE]
+      cv_train_y <- train_y[fold_id != k]
       
-      cv_valid_x <- train_x[folds == k, , drop = FALSE]
-      cv_valid_y <- train_y[folds == k]
+      cv_valid_x <- train_x[fold_id == k, , drop = FALSE]
+      cv_valid_y <- train_y[fold_id == k]
       
       # Random forest
       fit_cv <- RLT::RLT(
@@ -846,6 +832,7 @@ final_labels <- factor(
 rf_test_pred <- final_labels
 
 final_accuracy <- mean(final_labels == test_y)
+rf_accuracy <- final_accuracy
 
 rf_confusion <- table(Actual = test_y, Predicted = final_labels)
 
@@ -869,7 +856,7 @@ importance_table <- importance_table[
 knitr::kable(importance_table, digits = 4)
 ```
 
-The Random Forest model achieved an overall test accuracy of approximately `r round(final_accuracy, digits = 3)`. During five-fold cross-validation, the best-performing configuration used an mtry value of 8 and an nmin value of 5. This means that the model randomly considered 8 of the 14 available predictors at each split. This introduces more variation between the individual decision trees and helps reduce their correlation, and by encouraging the trees to make (somewhat) different decisions, Random Forest can combine their predictions to produce a more reliable overall classification (this does not guarantee every tree is different, but it helps increase diversity within Random Forest). This allowed the trees to consider different combinations of predictors when making decisions.
+The Random Forest model achieved an overall test accuracy of approximately `r round(rf_accuracy * 100, digits = 3)`%. During five-fold cross-validation, the best-performing configuration used an mtry value of 8 and an nmin value of 5. This means that the model randomly considered 8 of the 14 available predictors at each split. This introduces more variation between the individual decision trees and helps reduce their correlation, and by encouraging the trees to make (somewhat) different decisions, Random Forest can combine their predictions to produce a more reliable overall classification (this does not guarantee every tree is different, but it helps increase diversity within Random Forest). This allowed the trees to consider different combinations of predictors when making decisions.
 
 Gender and Age were the most important predictors, followed by alcohol consumption, vegetable consumption frequency, and family_history_of_overweight. The model performed particularly well when predicting Obesity Type II and Obesity Type III, but had more difficulty distinguishing between Normal Weight and Overweight Level II.
 
@@ -928,13 +915,7 @@ p <- ncol(X)
 set.seed(43201)
 train_index <- as.vector(train_rows)
 test_index <- setdiff(seq_along(y), train_index)
-
-fold_id <- integer(length(train_index))
-y_train <- y[train_index]
-for (cl in class_levels) {
-  rows <- which(y_train == cl)
-  fold_id[rows] <- sample(rep(seq_len(5), length.out = length(rows)))
-}
+stopifnot(length(fold_id) == length(train_index))
 
 grid <- rbind(
   data.frame(kernel = "linear", degree = NA_integer_,
@@ -1087,7 +1068,7 @@ knitr::kable(
 )
 ```
 
-The selected model's held-out accuracy is **`r sprintf("%.3f", svm_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The confusion matrix shows which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic, and weight/height are closely associated with obesity class.
+The selected model's held-out accuracy is **`r sprintf("%.3f", svm_accuracy)`** (`r sum(test_pred != test_truth)` errors among `r length(test_truth)` cases), versus **`r sprintf("%.3f", baseline_test_accuracy)`** for the majority-class baseline; macro-averaged sensitivity is **`r sprintf("%.3f", macro_recall)`**. The confusion matrix shows which categories are confused. These results estimate performance on one stratified split, not independently collected populations; the dataset is predominantly synthetic.
 
 ### Majority-Class Baseline Comparison
 
@@ -1099,7 +1080,7 @@ majority_baseline <- max(prop.table(table(test_y)))
 
 accuracy_data <- data.frame(
   Model = c("KNN", "Random Forest", "SVM"),
-  Accuracy = c(knn_accuracy, final_accuracy, svm_accuracy)
+  Accuracy = c(knn_accuracy, rf_accuracy, svm_accuracy)
 )
 
 ggplot(accuracy_data, aes(x = Model, y = Accuracy)) +
@@ -1139,7 +1120,7 @@ ggplot(accuracy_data, aes(x = Model, y = Accuracy)) +
   theme_minimal()
 ```
 
-All three models have a better predictive performance compared to the majority-class baseline. With a higher accuracy for the three models, this meant that that there were meaningful predictors in the dataset, such as age and gender. The authors synthetically generated 77% of the data to make the obesity classes more balanced, which makes the majority class a weak guess. The models' high accuracy could stem from potentially correlated predictors or the synthetic data having a hidden pattern.
+The majority-class baseline achieved an accuracy of about 16.7%, representing the accuracy of always predicting the most frequent obesity category, which here is Obesity Type I. On the other hand, KNN, Random Forest, and SVM achieved accuracies of 80% or greater. This is a substantial difference, and it suggests that all three models were able to identify meaningful patterns in the predictor variables and distinguish between obesity categories better than a basic prediction strategy.
 
 ### Sensitivity and Specificity Comparisons
 
@@ -1261,11 +1242,11 @@ plot_metric(metrics$Specificity, "Macro specificity")
 par(old_par)
 ```
 
-The final models for KNN, Random Forest, and SVM have higher specificity for obesity II and III and fairly good specificity for predicting insufficient weight and obesity type I. Since the authors generated a lot of responses for all other labels besides normal, the generated records could have more consistent patterns. Their performance worsens for normal weight, overweight I, and overweight II. Because these three obesity labels are neighbors, the lifestyle variables may not be able to distinguish among them. They predictors could be overlapping each other, which makes their boundaries harder to define.
+The final models for KNN, Random Forest, and SVM have higher specificity for obesity II and III and fairly good specificity for predicting insufficient weight and obesity type I. Since the authors generated a lot of responses for all other labels besides normal, the generated records could have more consistent patterns. Their performance worsens for normal weight, overweight I, and overweight II. Because these three obesity labels are neighbors, the lifestyle variables may not be able to distinguish among them. The predictors could be overlapping each other, which makes their boundaries harder to define.
 
 In terms of specificity, the three models did extremely well for all of the obesity levels. Specificity is calculated based on how well the models correctly identify class labels NOT labeled for its intended class. The six groups provide many negative cases, and the models had relatively low false positives.
 
-All three supervised models performed similarly for overall sensitivity, overall specificity, and test accruacy. If we ranked the models, SVM did the worst, followed by KNN, and Random Forest did the best but not by much. The overall specificity is higher than the overall sensitivity because there were more negative cases than positive ones. A few false negatives could drastically lower the sensitivity.
+All three supervised models performed similarly for overall sensitivity, overall specificity, and test accuracy. If we ranked the models, SVM did the worst, followed by KNN, and Random Forest did the best but not by much. The overall specificity is higher than the overall sensitivity because there were more negative cases than positive ones. A few false negatives could drastically lower the sensitivity.
 
 ## Analysis SKILL
 
@@ -1291,19 +1272,23 @@ The refinements to the SKILL file were
 
 It was difficult to cluster due to having many observations (2000+) for the unsupervised learning methods. In addition, with the numerous observations, it was computationally expensive, and the report took about 20+ minutes to render (especially for the spectral clustering section). For the supervised learning methods, the final models had fairly good predictive performances, and they had decent sensitivity and specificity.
 
-We were not able to identify how eating habits and physical activity relate to obesity levels because these predictors were not able to fit into clusters easily. In terms of predicting obesity levels based on eating habits and physical activity, physical characteristics, such as gender and age were more important variables than the others. This does not mean lifestyle factors are unimportant; they simply contribute less to the model's predictive performance.
+Overall, our findings suggest that demographics, lifestyle, and behavioral characteristics can be useful for predicting obesity classifications. Although hierarchical and spectral clustering did not find strong evidence of distinct natural groupings within lifestyle characteristics, our supervised learning models achieved accuracies of 80% or higher. Also, all three models substantially outperformed the majority-class baseline of 16.7%, indicating that they were able to identify meaningful patterns in the data and distinguish between obesity categories.
+
+Variable importance results from our Random Forest model show that Gender and Age were the most influential predictors, follow by lifestyle-related factors such as alcohol consumption and family history of overweight. These findings suggest that obesity classifications are associated with multiple demographic, and lifestyle/behavioral characteristics instead of a single lifestyle factor.
+
+However, variable importance does not imply causation, and our results should be interpreted as predictive associations rather than evidence of the characteristics directly causing obesity. All in all, our analysis demonstrates the potential of using statistical and machine learning methods to identify patterns and predict obesity classifications using demographic and lifestyle information.
 
 ### Limitations
 
-The final models were difficult to generalize because the authors synthetically generated 77% of the data. If these models were to be implemented, the population would be limited to Columbia, Peru, and Mexico because responses were collected from these countries. In addition, since the responses were recorded from an anonymous online web survey, there may be potentially response bias.
+The final models were difficult to generalize because the authors synthetically generated 77% of the data. If these models were to be implemented, the population would be limited to Colombia, Peru, and Mexico because responses were collected from these countries. In addition, since the responses were recorded from an anonymous online web survey, there may be potentially response bias.
 
 ### Possible Improvements
 
-We initially wanted to try dimensional reduction with principal component analysis (PCA), but we realized we were not able to do so with a mixed dataset. For further study, we could find a different method that would be appropriate for our dataset. Since hierarchical clustering and spectral clustering performed terribly, there may be other unsupervised learning methods that would cluster the dataset better. We could test the the final models on an external dataset to check for generalizability and test more parameters.
+We initially wanted to try dimensional reduction with principal component analysis (PCA), but we realized we were not able to do so with a mixed dataset. For further study, we could find a different method that would be appropriate for our dataset. Since hierarchical clustering and spectral clustering performed terribly, there may be other unsupervised learning methods that would cluster the dataset better. We could test the final models on an external dataset to check for generalizability and test more parameters.
 
 ### Team Member Contribution
 
-**Bich-Yen Pham:** question and background, data preparation and exploration, spectral clustering, KNN, SVM (AI Agent), Analysis SKILL, majority-class baseline, sensitivity and specificity comparisons, conclusions
+**Bich-Yen Pham:** question and background, data preparation and exploration, spectral clustering, KNN, SVM (AI Agent), Analysis SKILL, majority-class baseline, sensitivity and specificity comparisons, conclusions, references
 
 **Katherine Yang:** question and background, data preparation and exploration, hierarchical clustering, random forest, majority-class baseline, conclusions
 
@@ -1311,8 +1296,18 @@ We initially wanted to try dimensional reduction with principal component analys
 
 An AI agent was implemented to analyze the dataset with SVM by using a skill. In addition, it was used to help with coding, to troubleshoot errors, to create and format tables and graphs, and to ensure the supervised learning methods were consistent. The AI agent helped in implementing Gower's distance to our methods.
 
+```{=html}
+<style>
+.hanging-indent p {
+  margin-left: 2em;
+  text-indent: -2em;
+}
+</style>
+```
+
 ## References
 
+::: hanging-indent
 Agar, C. (2024, August 29). *Gower's distance for mixed data types.* GitHub. https://crispinagar.github.io/blogs/gower-distance.html.
 
 Carrascosa, I. P. (2025, November 25). *K-Means Cluster Evaluation with Silhouette Analysis.* Machine Learning Mastery. https://machinelearningmastery.com/k-means-cluster-evaluation-with-silhouette-analysis/.
@@ -1322,3 +1317,4 @@ Hoz-Correa, E., Mendoza-Palechor, F. E., Hoz-Manotas, A., Morales-Ortega, R. C.,
 Mendoza-Palechor, F., & Hoz-Manotas, A. (2019). Dataset for estimation of obesity levels based on eating habits and physical condition in individuals from Colombia, Peru and Mexico. *Data in Brief*, 25, 104344. 10.1016/j.dib.2019.104344​
 
 Zhu, R. (2026). *K-Nearest Neighbors.* GitHub. https://teazrq.github.io/stat432rpy/topics/nearest-neighbors/knn-and-local-averaging.html.
+:::
