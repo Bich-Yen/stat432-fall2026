@@ -1274,7 +1274,7 @@ Overall, our findings suggest that demographics, lifestyle, and behavioral chara
 
 Variable importance results from our Random Forest model show that Gender and Age were the most influential predictors, follow by lifestyle-related factors such as alcohol consumption and family history of overweight. These findings suggest that obesity classifications are associated with multiple demographic, and lifestyle/behavioral characteristics instead of a single lifestyle factor.
 
-However, variable importance does not imply causation, and our results should be interpreted as predictive associations rather than evidence of the characteristics directly causing obesity. All in all, our analysis demonstrates the potential of using statistical and machine learning methods to identify patterns and predict obesity classifications using demographic and lifestyle information.
+However, variable importance does not imply causation, and our results should be interpreted as predictive associations rather than evidence of the characteristics directly causing obesity. All in all, our analysis demonstrates the potential of using statistical and machine learning methods to identify patterns and predict obesity classifications using demographic and lifestyle information. Also, strong accuracy on a random split of a dataset that is 77% synethetic does not mean that the models will generalize well to other populations. Further research/external validation is needed to support these findings and explore the underlying mechanisms linking demographic and lifestyle factors to obesity.
 
 ### Limitations
 
