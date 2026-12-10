@@ -17,9 +17,6 @@ format:
 execute:
   warning: FALSE
   message: FALSE
-
-project:
-  execute-dir: project
 ---
 
 ## Unsupervised Learning
