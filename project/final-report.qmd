@@ -324,9 +324,19 @@ for (method_name in names(methods)) {
 }
 
 # Display results, highest silhouette first
-silhouette_results[
-  order(-silhouette_results$Average_Silhouette), 
+silhouette_results_report <- silhouette_results[
+  order(-silhouette_results$Average_Silhouette),
 ]
+names(silhouette_results_report) <- c(
+  "Linkage Method", "Number of Clusters", "Average Silhouette"
+)
+knitr::kable(
+  silhouette_results_report,
+  row.names = FALSE,
+  digits = 4,
+  align = c("l", "r", "r"),
+  caption = "Hierarchical clustering silhouette results by linkage method and cluster count"
+)
 library(ggplot2)
 ggplot(silhouette_results,
        aes(x = Clusters,
