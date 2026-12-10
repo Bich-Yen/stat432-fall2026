@@ -371,7 +371,7 @@ for (method_name in names(methods)) {
 knitr::kable(cluster_sizes)
 ```
 
-Average linkage achieved the highest average silhouette score of approximately 0.474 at (k=2). However, the resulting clusters were extremely imbalanced, containing 2,110 and 1 observations. Single linkage showed a similar pattern, with a highest silhouette score of approximately 0.426 at (k=2), but also produced highly imbalanced clusters.
+Average linkage achieved the highest average silhouette score of approximately `r round(max(silhouette_results$Average_Silhouette), digits = 4)` at (k=2). However, the resulting clusters were extremely imbalanced, containing 2,110 and 1 observations. Single linkage showed a similar pattern, with a highest silhouette score of approximately 0.426 at (k=2), but also produced highly imbalanced clusters.
 
 Complete linkage produced more balanced cluster sizes compared to the other methods. At (k=2), the clusters contained 2,052 and 59 observations. However, its highest silhouette score was only approximately 0.310, suggesting relatively weak separation between clusters.
 
@@ -488,9 +488,9 @@ plot_k10 <- ggparcoord(
 plot_k2 + plot_k10
 ```
 
-When increasing `k`, it is difficult to tell if there are distinguished clusters because the lines overlap a lot in the parallel-coordinate plots. $k = 2$ has the highest average silhouette of about 0.077. An average silhouette score near 0 indicates that the observations are close to the boundaries of their cluster and another cluster or that clusters are overlapping, which can be observed from the parallel-coordinate plots (Carrascosa, 2025). From $k = 2$ to $k = 20$, the average silhouette values are either negative or close to 0. Negative average silhouette scores suggest that the observations are closer to another cluster than their assigned cluster, on average.
+When increasing `k`, it is difficult to tell if there are distinguished clusters because the lines overlap a lot in the parallel-coordinate plots. $k = 2$ has the highest average silhouette of about `r as.numeric(max(comparison_report$'Average silhouette'))`. An average silhouette score near 0 indicates that the observations are close to the boundaries of their cluster and another cluster or that clusters are overlapping, which can be observed from the parallel-coordinate plots (Carrascosa, 2025). From $k = 2$ to $k = 20$, the average silhouette values are either negative or close to 0. Negative average silhouette scores suggest that the observations are closer to another cluster than their assigned cluster, on average.
 
-As $k$ increases, the bt_wt_ss value (ratio of between-cluster sum of squares to within-cluster sum of squares) decreases until $k = 12$. $k = 2$ has the highest bt_wt_ss value, which would indicate that the clusters are farther apart from one another compared to the observations within their assigned cluster. However, the very low average silhouette score means there is weak separation.
+As $k$ increases, the bt_wt_ss value (ratio of between-cluster sum of squares to within-cluster sum of squares) increases until $k = 8$ and decreases afterwards. $k = 8$ has the highest bt_wt_ss value of `r as.numeric(max(comparison_report$'Between/within SS'))`, which would indicate that the clusters are farther apart from one another compared to the observations within their assigned cluster. However, the low negative average silhouette score means there is weak separation, and the observations are closer to another cluster than their own.
 
 Overall, $k = 2$ may seem like the best number of clusters, but the evidence is weak. The parallel-coordinate plot for $k = 2$ is further evidence of overlapping clusters. For $k = 10$, the parallel-coordinate plot has so many overlapping colors to the point where the clusters are not easily identifiable. None of the $k$ values have strong evidence of separated clusters.
 
@@ -640,7 +640,17 @@ best_indices <- unlist(lapply(unique(grid$distance), function(d) {
 
 best_by_distance <- grid[best_indices, ]
 lowest_cv_error <- min(best_by_distance$"cv_error")
-best_by_distance
+best_by_distance_report <- best_by_distance
+names(best_by_distance_report) <- c(
+  "Neighbors (k)", "Distance", "Kernel", "CV accuracy", "CV error"
+)
+knitr::kable(
+  best_by_distance_report,
+  row.names = FALSE,
+  digits = 4,
+  align = c("r", "l", "l", "r", "r"),
+  caption = "Best KNN configuration by distance (5-fold CV)"
+)
 
 # Choose best model and evaluate it
 knn_best <- grid[which.max(grid$cv_accuracy), ]
@@ -799,7 +809,17 @@ for (i in seq_along(mtry_values)) {
     )
   }
 }
-results_cv[order(-results_cv$cv_accuracy), ]
+results_cv_report <- results_cv[order(-results_cv$cv_accuracy), ]
+names(results_cv_report) <- c(
+  "Predictors per split (mtry)", "Minimum node size (nmin)", "CV accuracy"
+)
+knitr::kable(
+  results_cv_report,
+  row.names = FALSE,
+  digits = 4,
+  align = c("r", "r", "r"),
+  caption = "Random Forest tuning results (5-fold CV)"
+)
 best_rf <- results_cv[which.max(results_cv$cv_accuracy), ]
 # Refit
 set.seed(43201)
@@ -826,8 +846,6 @@ final_labels <- factor(
 rf_test_pred <- final_labels
 
 final_accuracy <- mean(final_labels == test_y)
-
-final_accuracy
 
 rf_confusion <- table(Actual = test_y, Predicted = final_labels)
 
