@@ -17,7 +17,6 @@ format:
 execute:
   warning: FALSE
   message: FALSE
-
 ---
 
 # Obesity Levels Based on Eating Habits and Physical Condition
@@ -1075,8 +1074,8 @@ The selected model's held-out accuracy is **`r sprintf("%.3f", svm_accuracy)`** 
 ```{r}
 library(ggplot2)
 
-# Majority-class baseline accuracy
-majority_baseline <- max(prop.table(table(test_y)))
+# Majority-class baseline accuracy, using the class selected from training data
+majority_baseline <- baseline_test_accuracy
 
 accuracy_data <- data.frame(
   Model = c("KNN", "Random Forest", "SVM"),
@@ -1120,7 +1119,7 @@ ggplot(accuracy_data, aes(x = Model, y = Accuracy)) +
   theme_minimal()
 ```
 
-The majority-class baseline achieved an accuracy of about 16.7%, representing the accuracy of always predicting the most frequent obesity category, which here is Obesity Type I. On the other hand, KNN, Random Forest, and SVM achieved accuracies of 80% or greater. This is a substantial difference, and it suggests that all three models were able to identify meaningful patterns in the predictor variables and distinguish between obesity categories better than a basic prediction strategy.
+The majority-class baseline, which always predicts the most frequent training-set category (`r test_majority_class`), achieved a held-out accuracy of `r sprintf("%.1f%%", 100 * baseline_test_accuracy)`. On the other hand, KNN, Random Forest, and SVM achieved accuracies of 80% or greater. This is a substantial difference, and it suggests that all three models were able to identify meaningful patterns in the predictor variables and distinguish between obesity categories better than a basic prediction strategy.
 
 ### Sensitivity and Specificity Comparisons
 
@@ -1272,7 +1271,7 @@ The refinements to the SKILL file were
 
 It was difficult to cluster due to having many observations (2000+) for the unsupervised learning methods. In addition, with the numerous observations, it was computationally expensive, and the report took about 20+ minutes to render (especially for the spectral clustering section). For the supervised learning methods, the final models had fairly good predictive performances, and they had decent sensitivity and specificity.
 
-Overall, our findings suggest that demographics, lifestyle, and behavioral characteristics can be useful for predicting obesity classifications. Although hierarchical and spectral clustering did not find strong evidence of distinct natural groupings within lifestyle characteristics, our supervised learning models achieved accuracies of 80% or higher. Also, all three models substantially outperformed the majority-class baseline of 16.7%, indicating that they were able to identify meaningful patterns in the data and distinguish between obesity categories.
+Overall, our findings suggest that demographics, lifestyle, and behavioral characteristics can be useful for predicting obesity classifications. Although hierarchical and spectral clustering did not find strong evidence of distinct natural groupings within lifestyle characteristics, our supervised learning models achieved accuracies of 80% or higher. Also, all three models substantially outperformed the majority-class baseline of `r sprintf("%.1f%%", 100 * baseline_test_accuracy)`, indicating that they were able to identify meaningful patterns in the data and distinguish between obesity categories.
 
 Variable importance results from our Random Forest model show that Gender and Age were the most influential predictors, follow by lifestyle-related factors such as alcohol consumption and family history of overweight. These findings suggest that obesity classifications are associated with multiple demographic, and lifestyle/behavioral characteristics instead of a single lifestyle factor.
 
