@@ -134,6 +134,90 @@ parallel_plots <- lapply(plot_k_values, function(k) {
 patchwork::wrap_plots(parallel_plots, ncol = 4, nrow = 2)
 ```
 
+### Hierarchical Clustering
+
+```{r}
+library(cluster)
+library(ggplot2)
+library(knitr)
+
+# Linkage methods
+methods <- c("complete", "single", "average")
+
+# Number of clusters to evaluate
+k_values <- 2:10
+
+# Store silhouette results
+silhouette_results <- data.frame()
+
+for (method in methods) {
+
+  # Perform hierarchical clustering
+  hc <- hclust(gower_distance, method = method)
+
+  for (k in k_values) {
+
+    # Assign observations to clusters
+    clusters <- cutree(hc, k = k)
+
+    # Calculate average silhouette
+    sil <- silhouette(clusters, gower_distance)
+    avg_sil <- mean(sil[, 3])
+
+    silhouette_results <- rbind(
+      silhouette_results,
+      data.frame(
+        Method = method,
+        K = k,
+        Silhouette = avg_sil
+      )
+    )
+  }
+}
+
+# Plot results
+ggplot(silhouette_results,
+       aes(x = K, y = Silhouette, color = Method,
+           group = Method)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = k_values) +
+  labs(
+    title = "Hierarchical Clustering: Silhouette Scores by K",
+    x = "Number of Clusters (K)",
+    y = "Average Silhouette Score",
+    color = "Linkage Method"
+  ) +
+  theme_minimal()
+
+cluster_sizes <- data.frame()
+
+for (method in methods) {
+  hc <- hclust(gower_distance, method = method)
+
+  for (k in k_values) {
+    clusters <- cutree(hc, k = k)
+    sizes <- as.numeric(table(clusters))
+
+    cluster_sizes <- rbind(
+      cluster_sizes,
+      data.frame(
+        Method = method,
+        K = k,
+        Cluster_Sizes = paste(sizes, collapse = ", ")
+      )
+    )
+  }
+}
+
+kable(
+  cluster_sizes,
+  col.names = c("Method", "Number of Clusters (K)", "Cluster Sizes"),
+  caption = "Cluster Sizes Across Hierarchical Clustering Methods"
+)
+```
+As the number of clusters increase, the more imbalanced the cluster sizes generally are. Silhouette averages also in general do not improve. Therefore, we just evaluate cluster k = 2 through k = 6.
+
 ## Supervised Learning
 
 ### Random Forest
